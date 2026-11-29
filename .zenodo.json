@@ -1,0 +1,62 @@
+{
+  "title": "F3-Edge: Zero-Replay Bioenergetic Continual Forecasting for Non-Stationary Renewable Curtailment and Edge Infrastructure (v1.0.0)",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "publication_date": "2026-11-29",
+  "license": "mit",
+  "access_right": "open",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Oliveira, Henrique",
+      "affiliation": "Polybee AI Research Laboratory, São Paulo, Brazil",
+      "orcid": "0009-0004-2730-292X"
+    }
+  ],
+  "description": "<p><strong>F3-Edge (Hypothesis H3)</strong> is the open-science reference implementation, causal DuckDB/PyArrow ingestion pipeline, 3-seed continual-learning benchmark suite, REDATA Law 15.504/2026 economic dispatch oracle, cross-domain urban mobility benchmark, and arXiv preprint package for <code>F3-Metabolic-Optim</code> in task-free, delayed-feedback multi-horizon continuous regression.</p><p>Operating purely on CPU NumPy (<code>float32</code>, 3,632 parameters / 14.5 KB, 212.18 MB peak RSS, zero replay buffer), <code>F3-Metabolic-Optim</code> was evaluated under a strict 30% chronological calibration / 70% blind evaluation split across 3 deterministic seeds (42, 137, 2027) on <strong>4,032,432 real Brazilian ONS Constrained-off records</strong> (2025-11 to 2026-10, wind and solar, Data Dictionary v1.5) and <strong>46,080 steps of São Paulo SPTrans/CET-SP calibrated urban bus corridor telemetry</strong>:</p><ul><li><strong>ONS Plant-Level (98,080 blind steps, Top-8 complexes):</strong> Active MAE 0.0551 ± 0.0009 (outperforming 500-slot Experience Replay at 0.0580), BWT forgetting 2.74 ± 1.00%, 72.2 ± 0.4% avoided gradient updates, 97.02% plasticity cost (M1) reduction vs. Online-Adam, and 4.36x lower TDP-calibrated CPU energy than ER-500.</li><li><strong>REDATA Economic Dispatch Oracle (10 MW flexible load, Law 15.504/2026):</strong> R$ 29.15M ± 0.03M cumulative net value (74.98% of Perfect-Foresight Oracle efficiency), capturing 171,612.54 MWh with 3.9x fewer false-dispatch penalties (7,247.46 MWh) than Experience-Replay-500.</li><li><strong>ONS State-Level Generalization (145,397 blind steps, 13 states):</strong> Active MAE 0.0371 ± 0.0010, BWT 4.15 ± 0.88% (vs. 58.18%–78.07% for Online-Adam/EWC/Periodic-Retrain), 78.8 ± 0.5% avoided updates, 59.87% Oracle efficiency.</li><li><strong>SPTrans Urban Mobility Generalization (32,256 blind steps, unmodified 3,632 params):</strong> Active MAE 0.0546 ± 0.0057 (beating all zero-replay baselines), BWT 2.15 ± 3.73% (34.6x lower than Online-Adam), 75.9 ± 0.9% avoided updates, 96.97% M1 reduction.</li></ul>",
+  "keywords": [
+    "continual learning",
+    "bioenergetic plasticity",
+    "edge AI",
+    "non-stationary time-series forecasting",
+    "renewable energy curtailment",
+    "ONS Brazil",
+    "REDATA Law 15.504/2026",
+    "urban mobility telemetry",
+    "zero-replay",
+    "Polybee AI Research"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.23816665",
+      "relation": "continues",
+      "resource_type": "software",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "arXiv:2611.13325",
+      "relation": "references",
+      "resource_type": "publication-preprint",
+      "scheme": "arxiv"
+    },
+    {
+      "identifier": "https://github.com/henrique-polybee/polybee-f3-edge/tree/v1.0.0",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/henrique-polybee/f3-agi-v4",
+      "relation": "references",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/henrique-polybee/polybee-f3-swarm",
+      "relation": "references",
+      "resource_type": "software",
+      "scheme": "url"
+    }
+  ],
+  "notes": "Polybee AI Research Laboratory — Hypothesis H3 (F3-Edge) open-science release v1.0.0. All 25 unit and audit tests verified passing."
+}

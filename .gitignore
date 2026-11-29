@@ -1,0 +1,61 @@
+# =============================================================================
+# F3-Edge (Hypothesis H3) — Open-Science .gitignore
+# Excludes large raw/processed Parquet & CSV datasets while explicitly tracking
+# all lightweight JSON audit manifests, Markdown/LaTeX tables, and paper assets.
+# =============================================================================
+
+# Large raw and processed tabular datasets (reproducible via CLI)
+data/raw/**/*.parquet
+data/raw/**/*.csv
+data/raw/ons/_smoke_test/**
+data/processed/**/*.parquet
+data/processed/ons_curtailment_unified.parquet/
+data/processed/_smoke_test/**
+
+# Python caches, environments, and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+build/
+dist/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+# Temporary LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# =============================================================================
+# CRITICAL OPEN-SCIENCE EXCEPTIONS: Always track audit manifests & paper assets
+# =============================================================================
+!data/processed/real_ons_data_manifest_h3.json
+!data/processed/real_ons_data_manifest_state_h3.json
+!data/processed/h3_real_ons_benchmark_results.json
+!data/processed/h3_mobility_benchmark_results.json
+!data/processed/h3_real_ons_paper_tables.md
+!data/processed/h3_benchmark_results.json
+!data/processed/h3_paper_tables.md
+!paper/figures/*.pdf
+!paper/figures/*.png
+!paper/Polybee_F3_Edge_H3_arXiv_Preprint.tex
+!paper/Polybee_F3_Edge_H3_arXiv_Preprint.pdf
+!paper/PolybeeF3EdgeH3arXivPreprint.pdf
+!paper/Polybee_F3_Edge_H3_arXiv_Source.zip
