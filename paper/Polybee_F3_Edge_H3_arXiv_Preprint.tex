@@ -1,5 +1,5 @@
 % =============================================================================
-% Polybee AI Research — F3-Edge (Hypothesis H3) arXiv Preprint
+% Polybee AI Research -- F3-Edge (Hypothesis H3) arXiv Preprint (v1.1.0-rc1)
 % Target Categories: cs.LG, cs.AI, eess.SY
 % Self-contained, immediately compilable via pdflatex (no external .bib needed)
 % =============================================================================
@@ -26,7 +26,7 @@
   urlcolor=blue!65!black
 ]{hyperref}
 
-% Page header & footer (Strict arXiv Preprint Standard — no fictitious arXiv ID)
+% Page header & footer (Strict arXiv Preprint Standard -- no fictitious arXiv ID)
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\footnotesize\textsc{F3-Edge (H3): Bioenergetic Continual Forecasting}}
@@ -53,11 +53,13 @@
 \newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
 \newcommand{\fthree}{\texttt{F3-Metabolic-Optim}}
 \newcommand{\uavoid}{U_{\text{avoid}}}
-\newcommand{\bwt}{\text{BWT}}
+\newcommand{\rrfp}{\text{RRF}_+}
+\newcommand{\bwts}{\text{BWT}_{\text{signed}}}
+\newcommand{\eproxy}{E_{\text{proxy}}}
 
 \captionsetup{font=small,labelfont=bf}
 
-\title{\textbf{F3-Edge: Zero-Replay Bioenergetic Continual Forecasting for Non-Stationary Renewable Curtailment and Edge Infrastructure}}
+\title{\textbf{F3-Edge: Zero-Replay Bioenergetic Continual Forecasting for Non-Stationary Renewable Curtailment with a Synthetic Urban Mobility Stress Test}}
 
 \author{
   \textbf{Henrique Oliveira}\thanks{ORCID: \href{https://orcid.org/0009-0004-2730-292X}{0009-0004-2730-292X}. Corresponding author: \texttt{henrique@polybee.ai}.} \\
@@ -65,7 +67,7 @@
   \texttt{henrique@polybee.ai} \quad $\cdot$ \quad \href{https://polybee.ai}{https://polybee.ai}
 }
 
-\date{\small Preprint $\cdot$ \texttt{[cs.LG, cs.AI, eess.SY]} $\cdot$ November 2026}
+\date{\small Preprint (v1.1.0-rc1) $\cdot$ \texttt{[cs.LG, cs.AI, eess.SY]} $\cdot$ November 2026}
 
 \begin{document}
 \emergencystretch=1.5em
@@ -73,13 +75,13 @@
 \thispagestyle{fancy}
 
 % =============================================================================
-% ABSTRACT (Strictly < 1,920 characters including spaces — arXiv standard)
+% ABSTRACT (Strictly < 1,920 characters including spaces -- arXiv standard)
 % =============================================================================
 \begin{abstract}
-Edge forecasting systems operating on physical infrastructure face severe non-stationarity, abrupt regime transitions, delayed feedback, and tight memory and energy ceilings. In Brazil's National Interconnected System (SIN), renewable curtailment exceeded 20.7\% in 2025 and surpassed 60\% on one in five days in 2026, motivating flexible compute dispatch under Law 15.504/2026 (REDATA). We extend \fthree{} (originally introduced for continual classification in \texttt{arXiv:2611.13325}) to task-free, multi-horizon continuous regression with zero replay buffer and only 3,632 \texttt{float32} parameters (14.5\,KB). Our optimizer combines strictly causal Welford scaling, forward-only Dual-EMA homeostatic surprisal gating with a Virtual ATP energy budget and shock override, scale-invariant mean-normalized Fisher-EMA preconditioning, and sparse top-quantile metaplastic synaptic anchoring. Evaluated under a strict 30\%/70\% chronological split across 3 seeds on 4,032,432 real Brazilian ONS Constrained-off records (98,080 plant-level and 145,397 state-level blind evaluation steps, 212.18\,MB peak RSS), \fthree{} avoids 72.2\% of plant-level (78.8\% state-level) gradient updates, cuts plasticity cost $M_1$ by 97.0\% versus Online-Adam, and holds backward transfer forgetting to 2.74\% (4.15\% state-level), outperforming 500-slot Experience Replay in Active MAE (0.0551 vs.\ 0.0580) at 4.4$\times$ lower CPU energy. In a 10\,MW REDATA dispatch simulation, it captures R\$ 29.15M (74.98\% of Perfect-Foresight Oracle value) while slashing false-dispatch penalties 3.9$\times$ versus replay. Without architectural changes, the same model generalizes to 46,080 steps of S\~{a}o Paulo SPTrans bus-corridor telemetry (32,256 blind steps), avoiding 75.9\% of updates with 2.15\% forgetting and beating all zero-replay baselines.
+Edge forecasters on physical infrastructure face non-stationarity, regime switches, delayed feedback, and tight memory ceilings. In Brazil's National Interconnected System (SIN), renewable curtailment exceeded 20.7\% in 2025, motivating flexible compute dispatch under Law 15.504/2026 (REDATA). We adapt \fthree{} (\texttt{arXiv:2611.13325}) to task-free, multi-horizon regression with zero replay buffer, 3,632 \texttt{float32} parameters (14.5\,KB; 212.9\,KB learner state), synchronous global-timestamp updates, Dual-EMA surprisal gating, mean-normalized Fisher-EMA preconditioning, and sparse top-quantile anchors. Under a leak-free, calibration-selected, 6-step purged 30\%/70\% chronological split across 3 seeds on 4,032,432 real Brazilian ONS Constrained-off records (98,080 plant-level and 145,397 state-level blind steps, 211.1\,MB peak RSS), \fthree{} avoids 81.1\% of plant-level (81.9\% state-level) updates, cuts plasticity cost $M_1$ by 97.1\% vs.\ calibrated Online-Adam, and holds regime-revisit forgetting $\rrfp$ to 8.44\% (9.94\% state) vs.\ 28.25\% (Adam) and 28.10\% (EWC), passing predefined Frugality and Stability gates. Under fair baseline tuning, conservative stability calibration prevents passing the predictive-parity gate against 500-slot Experience Replay (Active MAE 0.0788 vs.\ 0.0503) and Naive-Persistence (0.0523), yielding an overall NO-GO gate verdict while still achieving the highest illustrative REDATA value among learned controllers (R\$ 18.38M across 8$\times$10\,MW, 57.32\% of oracle). Ablations confirm Dual-EMA surprisal beats equal-budget random/periodic gating by 14--15\% and sparse anchors cut forgetting 39.2\%, while Virtual ATP rarely binds. A supplementary synthetic urban mobility stress test parameterized by SPTrans/CET-SP corridors (32,256 blind steps, trained from scratch) shows consistent frugality (86.4\% skip) and stability (5.10\% $\rrfp$).
 \end{abstract}
 
-\noindent\textbf{Keywords:} Continual Learning, Non-Stationary Time-Series Forecasting, Edge AI, Metabolic Plasticity, Renewable Energy Curtailment, Smart Grid Dispatch, Urban Mobility Telemetry.
+\noindent\textbf{Keywords:} Continual Learning, Online Time-Series Forecasting, Edge AI, Metabolic Plasticity, Renewable Energy Curtailment, Smart Grid Dispatch, Delayed Feedback.
 
 % =============================================================================
 % 1. INTRODUCTION
@@ -87,26 +89,26 @@ Edge forecasting systems operating on physical infrastructure face severe non-st
 \section{Introduction}
 \label{sec:intro}
 
-Deploying predictive machine learning models on physical edge infrastructure in emerging economies exposes a stark mismatch between mainstream deep learning practice and operational reality. Production substations, wind and solar parks, microgrid controllers, and urban transit corridors experience relentless non-stationarity: weather fronts, transmission contingencies, regulatory dispatch interventions, seasonal transitions, and infrastructure outages continuously alter the data-generating distribution. Conventional ML pipelines address drift through one of two brittle extremes: (i) \emph{static deployment}, where a model trained offline is frozen until catastrophic drift forces manual intervention, or (ii) \emph{cloud-centric periodic retraining and experience replay}, which requires persistent storage of historical telemetry, recurring multi-epoch gradient sweeps, and substantial compute energy budgets incompatible with low-power substation gateways or intermittent connectivity.
+Deploying predictive machine learning models on physical edge infrastructure exposes a persistent tension between modern deep learning practice and operational constraints. Electrical substations, utility-scale wind and solar parks, microgrid controllers, and urban transit networks operate under continuous distribution shift: weather fronts, transmission contingencies, dispatch interventions, seasonal cycles, and infrastructure outages alter the underlying data-generating process without task boundaries. Conventional pipelines typically choose between two brittle poles: (i) \emph{static offline models}, which degrade as operating regimes evolve, or (ii) \emph{cloud-centric periodic retraining and experience replay}, which rely on persistent historical telemetry buffers, multi-epoch gradient sweeps, and compute budgets ill-suited to low-power edge gateways or intermittent connectivity.
 
-Nowhere is this operational non-stationarity bottleneck more acute than in Brazil's electrical grid. Rapid utility-scale wind and solar expansion in the Northeast (NE) and Southeast/Midwest (SE/CO) subsystems outpaced high-voltage transmission reinforcement and grid inertia absorption, triggering an unprecedented renewable curtailment (\emph{Constrained-off}) crisis across the National Interconnected System (SIN) operated by the Operador Nacional do Sistema El\'{e}trico (ONS)~\cite{ons2026}. Aggregate wind and solar curtailment surpassed $20.7\%$ of potential generation in 2025, and during 2026 severe curtailment exceeded $60\%$ of available renewable output on roughly one in five operational days. Crucially, curtailment is not stationary white noise: it switches abruptly across distinct physical and regulatory regimes---including local transmission congestion (\texttt{REL\_LOC}), systemic electrical constraints (\texttt{REL\_SIS}), reliability and reserve margins (\texttt{CNF}), and energetic oversupply (\texttt{ENE})---including explicit $0.0$\,MW zero-injection shutdown orders that appear and clear within single 30-minute dispatch intervals.
+Brazil's National Interconnected System (SIN), operated by the Operador Nacional do Sistema El\'{e}trico (ONS)~\cite{ons2026}, provides a high-stakes empirical testbed for non-stationary forecasting. Rapid utility-scale wind and solar deployment across the Northeast (NE) and Southeast/Midwest (SE/CO) subsystems has outpaced high-voltage transmission expansion and system inertia absorption, producing widespread renewable curtailment (\emph{Constrained-off}). Aggregate curtailment exceeded $20.7\%$ of potential renewable generation in 2025, with severe events surpassing $60\%$ of available output on roughly one in five operational days in 2026. Rather than stationary noise, curtailment transitions abruptly across distinct physical and regulatory regimes---local transmission congestion (\texttt{REL\_LOC}), systemic electrical limits (\texttt{REL\_SIS}), reliability margins (\texttt{CNF}), and energetic oversupply (\texttt{ENE})---including explicit $0.0$\,MW zero-injection orders that engage and release within single 30-minute dispatch intervals.
 
-In response, Brazilian Law 15.504/2026 established the Special Tax Regime for Data Center Services (\emph{REDATA})~\cite{brasil2026redata}, incentivizing co-located flexible compute loads and Battery Energy Storage Systems (BESS) capable of absorbing frustrated renewable energy directly behind constrained substations. Monetizing curtailed energy under REDATA requires accurate, calibrated multi-horizon curtailment forecasts (30 to 180 minutes ahead) running locally on low-cost edge hardware. Yet committing a 10\,MW flexible load carries sharply asymmetric risk: capturing curtailed energy yields substantial economic value (modeled at R\$\,180/MWh), whereas a false dispatch during an unconstrained interval draws tariffed grid power at a steep penalty (R\$\,240/MWh). A continual edge forecaster must therefore adapt within minutes to sudden regime transitions without suffering catastrophic forgetting of prior operational regimes, without relying on cloud replay buffers, and without burning CPU energy on redundant gradient updates during calm unconstrained periods.
+Against this backdrop, Brazilian Law 15.504/2026 established the Special Tax Regime for Data Center Services (\emph{REDATA})~\cite{brasil2026redata}, creating fiscal incentives for co-located flexible compute loads and Battery Energy Storage Systems (BESS) capable of absorbing frustrated renewable energy behind constrained substations. Coordinating flexible dispatch over 30-to-180-minute horizons carries asymmetric operational risk: committing compute during genuine curtailment monetizes otherwise wasted power, whereas a false dispatch during an unconstrained interval draws tariffed grid electricity. Edge controllers therefore benefit from lightweight, continually adapting quantile forecasters that handle abrupt regime transitions without catastrophic forgetting and without storing large replay buffers.
 
-In our predecessor work (\emph{F3-AGI v4.0}, \texttt{arXiv:2611.13325}, \texttt{DOI: 10.5281/zenodo.23816665})~\cite{oliveira2026f3agi}, we introduced bioenergetically regulated continual learning (\fthree{}) grounded in homeostatic surprisal gating, metabolic energy budgets, and Fisher-weighted metaplasticity, echoing recent theoretical insights on adaptive plasticity and selective consolidation in biological and artificial synapses~\cite{pache2026,aguilar2026}. However, F3-AGI v4.0 focused primarily on task-incremental and class-incremental discrete classification benchmarks. Translating bioenergetic continual learning to \emph{real-world, task-free continuous time-series regression} introduces four fundamental challenges that were absent in discrete classification:
+In predecessor work (\emph{F3-AGI v4.0}, \texttt{arXiv:2611.13325}, \texttt{DOI: 10.5281/zenodo.23816665})~\cite{oliveira2026f3agi}, we studied bioenergetically gated continual learning (\fthree{}) combining homeostatic surprisal gating, metabolic update budgets, and Fisher-weighted metaplasticity, drawing conceptual inspiration from mistake-gated energy-efficient learning~\cite{pache2026} and metaplastic adaptive gradient preconditioning~\cite{aguilar2026}. Extending this framework to \emph{real-world, task-free continuous multi-horizon regression} introduces four structural challenges:
 \begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{Delayed Causal Multi-Horizon Feedback:} Multi-step targets $y_{t+1},\dots,y_{t+6}$ are physically unobservable at time $t$; naive online training on future targets introduces severe temporal leakage.
-  \item \textbf{Scale Drift Across Heterogeneous Regimes:} Unconstrained intervals exhibit near-zero loss while active curtailment ramps produce orders-of-magnitude larger gradients, causing naive global thresholds to miss shocks and unnormalized Fisher preconditioners to collapse step sizes.
-  \item \textbf{Asymmetric Quantile Calibration:} Operational dispatch requires simultaneous median ($q_{50}$) and upper-quantile ($q_{90}$) risk forecasts rather than symmetric $L_2$ point estimates.
-  \item \textbf{Strict Edge Footprint:} Inference and continual adaptation must remain CPU-only, cache-resident, and strictly below tight RAM limits without replay buffers.
+  \item \textbf{Delayed Causal Multi-Horizon Feedback and Multi-Entity Causality:} Multi-step targets $y_{t+1},\dots,y_{t+6}$ are unobservable at time $t$, and multi-entity streams must be processed in strict global chronological order so future observations of one plant never leak into earlier predictions of another.
+  \item \textbf{Scale Drift Across Heterogeneous Regimes:} Unconstrained intervals yield near-zero losses whereas active curtailment ramps generate orders-of-magnitude larger gradients, causing global loss thresholds to miss shocks and unnormalized Fisher preconditioners to distort step sizes.
+  \item \textbf{Asymmetric Quantile Calibration:} Flexible dispatch requires calibrated median ($q_{50}$) and upper-quantile ($q_{90}$) forecasts rather than symmetric point estimates alone.
+  \item \textbf{Strict Edge Footprint and Fair Benchmarking:} Adaptation must remain CPU-only and memory-bounded without replay buffers, while being benchmarked honestly against fairly tuned continual learners and simple classical time-series baselines (such as persistence and online linear ridge regression).
 \end{enumerate}
 
-This paper resolves these challenges and empirically validates \textbf{Hypothesis H3 (F3-Edge)}: that a single-pass, zero-replay bioenergetic optimizer operating on a tiny 3,632-parameter \texttt{float32} forecaster can simultaneously achieve high computational frugality ($\uavoid \ge 50\%$, $>50\%$ plasticity-cost reduction), strong regime stability ($\bwt \le 10\%$), and predictive and commercial parity with (or superiority over) replay-based continual learners across non-stationary physical infrastructure streams. Our main contributions are:
+This paper evaluates \textbf{Hypothesis H3 (F3-Edge)} under predefined falsifiable evaluation criteria (Section~\ref{sec:metrics}) designed to test whether a zero-replay bioenergetic optimizer on a 3,632-parameter \texttt{float32} forecaster can simultaneously satisfy computational frugality (Gate 1), zero-replay regime stability (Gate 2), and strict predictive parity with 500-slot Experience Replay (Gate 3). Following a rigorous leak-free revision eliminating cross-entity temporal leakage, cohort-selection leakage, and untuned baselines, our empirical audit yields a nuanced, transparent result: \fthree{} \textbf{passes Gate 1 (Frugality) and Gate 2 (Stability)} across both ONS granularities and achieves the highest illustrative REDATA dispatch net value among all learned models, but \textbf{does not pass Gate 3 (Predictive Parity)} against fairly tuned \texttt{Experience-Replay-500} or \texttt{Naive-Persistence} (overall gate outcome: \textbf{NO-GO}). Our main contributions are:
 \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{Continuous-Regression \fthree{}:} A fully causal, zero-replay continual optimization architecture combining post-prediction Welford scaling, forward-only Dual-EMA homeostatic surprisal gating (zero extra forward passes and zero backpropagation on skipped steps), a Virtual ATP budget with emergency shock override, scale-invariant mean-normalized Fisher-EMA preconditioning, and sparse top-quantile multi-regime synaptic anchoring.
-  \item \textbf{Strict Causal Benchmark on 4,032,432 Real ONS Records:} An auditable, out-of-core DuckDB/PyArrow pipeline reconciling 24 monthly ONS v1.5 wind and solar Parquet files (\texttt{2025-11} to \texttt{2026-10}) with exact \texttt{NULL} vs.\ \texttt{0.0}\,MW semantics, delayed 6-step feedback buffers, and a leak-free 30\% Calibration / 70\% Blind Evaluation chronological split across 3 deterministic seeds at both Plant-Level (98,080 blind steps) and State-Level (145,397 blind steps) granularities.
-  \item \textbf{REDATA Economic Dispatch Oracle and Mechanistic Ablations:} A Law 15.504/2026 dispatch evaluation showing \fthree{} achieves 74.98\% of Perfect-Foresight Oracle net value (R\$\,29.15M) and 3.9$\times$ lower false-dispatch penalties than 500-slot Experience Replay, alongside a full component ablation revealing the exact causal roles of gating, scale-invariant Fisher-EMA, and sparse anchoring.
-  \item \textbf{Cross-Domain Urban Mobility Generalization:} Verification on 46,080 causal steps of S\~{a}o Paulo SPTrans/CET-SP calibrated bus corridor telemetry (8 corridors, 15-minute intervals, 5 operational regimes) using the exact unmodified 3,632-parameter model, proving domain-agnostic transfer from electrical grids to urban transit fleets.
+  \item \textbf{Leak-Free Synchronous Continuous-Regression \fthree{}:} A zero-replay continual optimization architecture operating on synchronous global-timestamp cohorts with causal Welford scaling, forward-only Dual-EMA homeostatic surprisal gating, mean-normalized Fisher-EMA preconditioning, and sparse top-quantile synaptic anchoring in $212.86$\,KB of total learner state.
+  \item \textbf{Auditable Causal Benchmark on 4,032,432 Real ONS Records:} An out-of-core DuckDB/PyArrow pipeline reconciling 24 monthly ONS v1.5 wind and solar Parquet files (\texttt{2025-11} to \texttt{2026-10}) with exact \texttt{NULL} vs.\ \texttt{0.0}\,MW semantics, calibration-only Top-8 plant selection, global chronological sorting, 6-step purged temporal embargo, 6-step physical maturation delay, and fair hyperparameter calibration for all tunable baselines alongside classical persistence and linear baselines.
+  \item \textbf{Mechanistic Ablations and Illustrative REDATA Dispatch Evaluation:} An 8-variant ablation isolating what works and what does not---showing Dual-EMA surprisal beats equal-budget random and periodic gating by $14.3\%$--$15.1\%$ Active MAE and sparse anchors cut forgetting by $39.2\%$ ($-5.45$\,pp), while candidly showing the Virtual ATP floor rarely binds and documenting the stability--plasticity trade-off that causes Gate 3 to fail---paired with a capacity-conserving illustrative REDATA dispatch study (8$\times$10\,MW fleet and 10\,MW per-complex views, realized $\text{GNRa}_{t+1}$ accounting, and 3-scenario tariff sensitivity).
+  \item \textbf{Supplementary Synthetic Urban Mobility Stress Test:} Architectural reuse (trained from scratch, not cross-domain weight transfer) of the exact 3,632-parameter model on a 60-day synthetic bus-corridor digital twin parameterized by published S\~{a}o Paulo (SPTrans/CET-SP) operational distributions (\texttt{cet\_sptrans\_calibrated\_corridor\_twin}, explicitly distinguished from live empirical telemetry).
 \end{itemize}
 
 % =============================================================================
@@ -115,26 +117,32 @@ This paper resolves these challenges and empirically validates \textbf{Hypothesi
 \section{Problem Formulation}
 \label{sec:problem}
 
-\subsection{Task-Free Prequential Multi-Horizon Regression}
-Consider a non-stationary multivariate telemetry stream $\{(t, e_t, x_t, y_t, r_{t-1}, r_t)\}_{t=1}^{T}$ generated by a set of physical entities $e_t \in \mathcal{E}$ (e.g., wind/solar power complexes, electrical state aggregates, or urban bus corridors). At each discrete timestep $t$:
+\subsection{Synchronous Global-Timestamp Multi-Entity Prequential Regression}
+Consider a non-stationary multi-entity telemetry stream $\{(t_k, e_k, x_k, y_k, r_{k,\text{prev}}, r_k)\}_{k=1}^{N}$ over physical entities $e \in \mathcal{E}$ ($|\mathcal{E}| = E$, e.g., $E=8$ wind/solar complexes, $E=13$ state aggregates, or $E=8$ synthetic transit corridors), strictly ordered in \textbf{global chronological order} $(t_{\text{global}}\ \text{ASC},\; e\ \text{ASC})$. Grouping records into synchronous timestamp cohorts $\mathcal{C}_t = \{(e, x_{t,e}, y_{t,e}, r_{t-1,e}, r_{t,e})\}$ sharing wall-clock timestamp $t$:
 \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item $x_t \in \R^{D}$ ($D=64$, \texttt{float32}) is a strictly causal feature vector constructed solely from physical observations up to $t-1$ and deterministic calendar coordinates of timestamp $t$.
-  \item $y_t = \big[y_t^{(0)}, y_t^{(1)}, y_t^{(2)}, \dots, y_t^{(7)}\big]^\top \in \R^{8}$ is the 8-dimensional target vector comprising an immediate physical magnitude $y_t^{(0)} \ge 0$ (curtailed power in MW for ONS; excess corridor travel delay in minutes for SPTrans), an immediate normalized severity ratio $y_t^{(1)} \in [0, 1]$, and $H=6$ future horizon ratios $y_t^{(1+h)} = y_{t+h}^{(1)} \in [0, 1]$ for $h \in \{1, \dots, 6\}$ (30 to 180 minutes ahead on ONS; 15 to 90 minutes ahead on SPTrans).
-  \item $r_t \in \{0, 1, \dots, K-1\}$ denotes the latent operational regime at step $t$ (unobserved at prediction time; only $r_{t-1}$ enters causal features $x_t$).
+  \item $x_{t,e} \in \R^{D}$ ($D=64$, \texttt{float32}) is constructed strictly from entity $e$'s physical observations $\le t-1$ and deterministic calendar coordinates of $t$.
+  \item $y_{t,e} = \big[y_{t,e}^{(0)}, y_{t,e}^{(1)}, y_{t,e}^{(2)}, \dots, y_{t,e}^{(7)}\big]^\top \in \R^{8}$ comprises the immediate physical magnitude $y_{t,e}^{(0)} \ge 0$ (curtailed MW for ONS; excess delay in minutes for synthetic mobility), immediate severity ratio $y_{t,e}^{(1)} \in [0, 1]$, and $H=6$ future horizon ratios $y_{t,e}^{(1+h)} = y_{t+h,e}^{(1)} \in [0, 1]$ for $h \in \{1, \dots, 6\}$ (30--180\,min ahead on ONS; 15--90\,min ahead on mobility). Each ONS row additionally records the retrospective next-step physical curtailed power $\text{GNRa}_{e,t+1}$ strictly for post-decision economic accounting (never exposed to predictors or learners).
+  \item $r_{t,e} \in \{0, \dots, K-1\}$ is the latent operational regime at step $t$; only $r_{t-1,e}$ enters causal features $x_{t,e}$.
 \end{itemize}
 
-Following Gama et al.~\cite{gama2013prequential}, we enforce a strict \textbf{prequential (test-then-train) protocol}: at step $t$, the learner $f_{\theta_t}$ first produces median and upper-quantile forecasts $(\hat{y}_t^{(q_{50})}, \hat{y}_t^{(q_{90})}) \in \R^8 \times \R^8$ using exclusively weights $\theta_t$ and past normalization statistics strictly prior to $t$. Only after logging prequential evaluation errors may the learner incorporate newly realized ground truth to form $\theta_{t+1}$.
-
-\subsection{Delayed Causal Multi-Horizon Feedback and Zero-Replay Constraint}
-A subtle but fatal flaw in many online time-series benchmarks is training on $y_t^{(2:8)} = [y_{t+1}^{(1)}, \dots, y_{t+6}^{(1)}]$ at step $t$, which leaks up to 3 hours of future grid realizations into $\theta_{t+1}$. To enforce physical causality bit-for-bit, every learner maintains a tiny per-entity circular delay buffer (\texttt{EntityDelayBuffer}) of capacity $H=6$ ($6 \times 64$ \texttt{float32} values $\approx 1.5$\,KB per entity). At step $t$:
+Adapting Gama et al.~\cite{gama2013prequential} to multi-entity streams, we enforce a strict \textbf{two-phase synchronous cohort protocol} at every global timestamp $t$:
 \begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item Only immediate targets $y_t^{(0:2)}$ are physically realized and exposed for training on $x_t$ via the immediate head mask $m_{\text{imm}} = [1, 1, 0, 0, 0, 0, 0, 0]^\top$.
-  \item Horizon targets $y_{t-6}^{(2:8)} = [y_{t-5}^{(1)}, \dots, y_t^{(1)}]$ have just matured at step $t$. They are popped from the entity's FIFO buffer and used to train the horizon heads on $x_{t-6}$ via $m_{\text{hor}} = [0, 0, 1, 1, 1, 1, 1, 1]^\top$ \emph{before} pushing $(x_t, y_t^{(2:8)})$ into the slot.
+  \item \textbf{Step A (Synchronous Test):} Using frozen parameters $\theta_t$ and frozen normalization statistics $(\mu_{t-1}, \sigma_{t-1}^2)$, compute predictions $(\hat{y}_{t,e}^{(q_{50})}, \hat{y}_{t,e}^{(q_{90})})$ and log all prequential errors for every entity $e \in \mathcal{C}_t$ \emph{before} any weight or scaler update occurs at timestamp $t$.
+  \item \textbf{Step B (Synchronous Train):} Canonicalize $\mathcal{C}_t$ by entity ID, pop only physically matured delayed targets (verifying elapsed wall-clock time $\Delta t \ge H \cdot \Delta_{\text{slot}}$), compute cohort gradients strictly against frozen $(\theta_t, \mu_{t-1}, \sigma_{t-1}^2)$, apply one synchronous parameter update $\theta_t \to \theta_{t+1}$, and only afterward update the causal scaler with $\{x_{t,e}\}_{e \in \mathcal{C}_t}$.
 \end{enumerate}
-Consequently, no future observation $y_{t+h}$ ($h \ge 1$) can ever influence weights $\theta_k$ for $k \le t+6$. Furthermore, \fthree{} operates under a strict \textbf{zero-replay memory constraint}: beyond the 6-step causal maturation buffer required by physics, the learner stores zero historical $(x, y)$ samples ($\mathcal{O}(|\theta|)$ memory).
+This protocol guarantees zero cross-entity future leakage and bit-exact permutation invariance with respect to entity ordering within any timestamp cohort (verified by automated unit tests).
+
+\subsection{Delayed Causal Multi-Horizon Feedback and Memory Footprint}
+Training on $y_{t,e}^{(2:8)} = [y_{t+1,e}^{(1)}, \dots, y_{t+6,e}^{(1)}]$ at time $t$ leaks up to 3 hours of future realizations into $\theta_{t+1}$. Each learner therefore maintains a per-entity circular FIFO buffer (\texttt{EntityDelayBuffer}) of capacity $H=6$ storing $(x_{t,e}, y_{t,e}^{(2:8)}, \text{ts}_{t,e})$. At timestamp $t$:
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item Immediate targets $y_{t,e}^{(0:2)}$ are exposed on $x_{t,e}$ via mask $m_{\text{imm}} = [1, 1, 0, 0, 0, 0, 0, 0]^\top$.
+  \item The oldest slot $(x_{\tau,e}, y_{\tau,e}^{(2:8)}, \text{ts}_{\tau,e})$ is popped for horizon training via mask $m_{\text{hor}} = [0, 0, 1, 1, 1, 1, 1, 1]^\top$ \emph{if and only if} the FIFO buffer is full and physical elapsed time satisfies $\text{ts}_{t,e} - \text{ts}_{\tau,e} \ge H \cdot \Delta_{\text{slot}}$ ($10{,}800$\,s on ONS; $5{,}400$\,s on mobility).
+\end{enumerate}
+
+Beyond the physical $H$-step maturation buffers, \fthree{} stores zero historical replay samples. Its exact algorithmic state complexity is $\mathcal{O}(KP + EHD)$, where $P = 3{,}632$ parameters, $K = 6$ regimes, $E = 8$ entities, $H = 6$ delay steps, and $D = 64$ features. Concretely, the complete learner state occupies \textbf{217,968 bytes (212.86\,KB)}: model weights ($14{,}528$\,B), Fisher-EMA vector ($14{,}528$\,B), $K=6$ regime anchors $(\theta_r^*, F_r^*)$ ($174{,}336$\,B), Welford scaler ($512$\,B), and $E=8$ entity delay buffers ($8 \times 1{,}758 = 14{,}064$\,B).
 
 \subsection{Composite Asymmetric Huber and Multi-Quantile Objective}
-To capture both central tendency and asymmetric upside curtailment/delay risk, we optimize a masked composite loss in physically scaled target space $\tilde{y}_j = y_j / s_j$ (where $s_0$ is the calibration-set 95th percentile of $y^{(0)}$ and $s_{1..7}=1.0$):
+We optimize a masked composite loss in calibration-scaled target space $\tilde{y}_j = y_j / s_j$ (where $s_0$ is the calibration-set 95th percentile of $y^{(0)}$ and $s_{1..7}=1.0$):
 \begin{equation}
 \label{eq:composite_loss}
 \mathcal{L}(\hat{y}^{(q_{50})}, \hat{y}^{(q_{90})}, \tilde{y}; m)
@@ -144,24 +152,35 @@ To capture both central tendency and asymmetric upside curtailment/delay risk, w
   + \alpha_{90} \, \rho_{0.90}(\tilde{y}_j - \hat{y}_j^{(q_{90})})
 \Big],
 \end{equation}
-where $u_j = \hat{y}_j^{(q_{50})} - \tilde{y}_j$, $\psi_\delta(u)$ is the Huber loss~\cite{huber1964} with $\delta=0.20$, $w_{\text{asym}}(u) = 1.08$ if $u < 0$ (under-prediction) else $1.0$, $\rho_q(r) = \max(q r, (q-1) r)$ is the Koenker-Bassett pinball loss~\cite{koenker1978}, and $(\alpha_H, \alpha_{50}, \alpha_{90}) = (0.70, 0.80, 0.80)$.
+where $u_j = \hat{y}_j^{(q_{50})} - \tilde{y}_j$, $\psi_\delta(u)$ is the Huber loss~\cite{huber1964} with $\delta=0.20$, $w_{\text{asym}}(u) = 1.08$ if $u < 0$ else $1.0$, $\rho_q(r) = \max(q r, (q-1) r)$ is the pinball loss~\cite{koenker1978}, and $(\alpha_H, \alpha_{50}, \alpha_{90}) = (0.70, 0.80, 0.80)$.
 
-\subsection{Evaluation Metrics and Falsifiable Week 8 Go/No-Go Gates}
-Every controller is audited along four orthogonal axes:
+\subsection{Evaluation Metrics and Predefined Falsifiable Criteria}
+\label{sec:metrics}
+Every controller is audited along four axes, accompanied by 256-day-block bootstrap 95\% confidence intervals ($B = 1{,}000$ resamples over calendar-day blocks) to account for serial autocorrelation:
 \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{Predictive and Shock Accuracy:} \emph{Active-Regime MAE} over steps where $r_t \neq 0$ or $y_t^{(1)} > 0.01$; \emph{Transition Shock MAE} over the 6-step window immediately following any per-entity regime switch ($r_t \neq r_{t-1}$); \emph{Pinball Losses} $L_{q_{50}}, L_{q_{90}}$ across ratio heads $1..7$; and multi-horizon degradation $H_{1..6}$ MAE.
-  \item \textbf{Continual Stability (Macro-Episode BWT):} Adapting Lopez-Paz \& Ranzato~\cite{lopezpaz2017gem} to task-free streams, we build deterministic read-only validation probes $\mathcal{P}_r$ (64 samples per observed regime) on the blind evaluation split. Whenever a contiguous regime episode ends during the first 85\% of the stream, we log read-only probe error $e_r^{(\text{ep})}$, forming post-warmup reference error $e_r^{\text{ref}}$. At stream end, Backward Transfer Forgetting is:
+  \item \textbf{Predictive, Shock, and Calibration Accuracy:} \emph{Active-Regime MAE} over steps where $r_t \neq 0$ or $y_t^{(1)} > 0.01$; \emph{Transition Shock MAE} over the 6-step window following any per-entity regime switch ($r_{t,e} \neq r_{t-1,e}$); \emph{Pinball Losses} $L_{q_{50}}, L_{q_{90}}$ across ratio heads $1..7$; \emph{Empirical Prediction Interval Coverage Probability (PICP)} for $q_{50}$ (target $50\%$) and $q_{90}$ (target $90\%$); and multi-horizon $H_{1..6}$ MAE.
+  \item \textbf{Continual Stability (Calibration-Probe Regime-Revisit Forgetting $\rrfp$ and Signed BWT):} Adapting Lopez-Paz \& Ranzato~\cite{lopezpaz2017gem} without evaluation-split leakage, we construct fixed read-only validation probes $\mathcal{P}_r$ (up to 64 samples per observed regime) strictly from the \textbf{purged Calibration Split} and evaluate them under the \textbf{frozen initial calibration Welford scaler}. Whenever a contiguous per-entity regime episode ends during the first 85\% of the blind stream, we record read-only probe error $e_r^{(\text{ep})}$, forming post-warmup reference error $e_r^{\text{ref}}$. At stream end, we report both clipped positive \emph{Regime-Revisit Forgetting} ($\rrfp$) and unclipped signed backward transfer ($\bwts$):
   \begin{equation}
     \label{eq:bwt}
-    \bwt = \frac{1}{|\mathcal{R}_{\text{obs}}|} \sum_{r \in \mathcal{R}_{\text{obs}}} \max\!\left(0,\; 100 \cdot \frac{e_r^{\text{final}} - e_r^{\text{ref}}}{e_r^{\text{ref}} + 10^{-4}}\right) \; [\%].
+    \rrfp = \frac{1}{|\mathcal{R}_{\text{obs}}|} \sum_{r \in \mathcal{R}_{\text{obs}}} \max\!\left(0,\; 100 \cdot \frac{e_r^{\text{final}} - e_r^{\text{ref}}}{e_r^{\text{ref}} + 10^{-4}}\right), \qquad
+    \bwts = \frac{1}{|\mathcal{R}_{\text{obs}}|} \sum_{r \in \mathcal{R}_{\text{obs}}} 100 \cdot \frac{e_r^{\text{final}} - e_r^{\text{ref}}}{e_r^{\text{ref}} + 10^{-4}} \; [\%].
   \end{equation}
-  \item \textbf{Metabolic Frugality and Compute Telemetry:} Avoided gradient update rate $\uavoid = 100 \cdot (1 - N_{\text{upd}} / T)\,\%$, cumulative $L_1$ synaptic plasticity cost $M_1 = \sum_{t=1}^{T} \norm{\theta_t - \theta_{t-1}}_1$, wall latency (ms/step), and CPU energy (Joules, measured via Linux Intel RAPL when available or single-thread CPU process time calibrated by processor TDP, $35.0$\,W, with probe evaluation timing strictly subtracted).
-  \item \textbf{Pre-Registered Go/No-Go Gates:} Hypothesis H3 requires passing three falsifiable gates on real ONS streams: \textbf{Gate 1 (Frugality)} $\uavoid \ge 30\%$ hard ($\ge 50\%$ target) and $\ge 50\%$ $M_1$ reduction vs.\ Online-Adam and Online-EWC; \textbf{Gate 2 (Zero-Replay Stability)} $\bwt \le 10\%$ with $0$ replay slots; \textbf{Gate 3 (Predictive Parity)} within $2\%$ of Experience-Replay-500 and $\ge 15\%$ better than Static-Holdout across Active MAE, Shock MAE, $L_{q_{50}}$, and $L_{q_{90}}$.
+  \item \textbf{Metabolic Frugality and Compute Proxy:} Avoided update rate $\uavoid = 100 \cdot (1 - N_{\text{upd}} / N_{\text{eval}})\,\%$, cumulative $L_1$ plasticity cost $M_1 = \sum_t \norm{\theta_{t+1} - \theta_t}_1$, latency (ms/step), and a \textbf{TDP-scaled CPU-time energy proxy} ($\eproxy = t_{\text{CPU}} \times 35.0\,\text{W}$, with probe timing subtracted).
+  \item \textbf{Predefined Falsifiable Evaluation Criteria (November 2026 Polybee R\&D Specification):} Hypothesis H3 specifies three internal go/no-go gates on real ONS streams: \textbf{Gate 1 (Frugality)} $\uavoid \ge 30\%$ hard ($\ge 50\%$ target) and $\ge 50\%$ $M_1$ reduction vs.\ Online-Adam and Online-EWC; \textbf{Gate 2 (Zero-Replay Stability)} $\rrfp \le 10\%$ with $0$ replay slots; \textbf{Gate 3 (Predictive Parity)} within $2\%$ of Experience-Replay-500 and $\ge 15\%$ better than Static-Holdout across Active MAE, Shock MAE, $L_{q_{50}}$, and $L_{q_{90}}$. All three gates must pass for a \texttt{GO} verdict.
 \end{itemize}
 
 \subsection{Related Work}
 \label{sec:related}
-Continual learning under non-stationary distributions has historically focused on three families: (i) \emph{regularization-based} methods such as Elastic Weight Consolidation (EWC)~\cite{kirkpatrick2017ewc} and Online-EWC~\cite{schwarz2018progress}, which penalize quadratic deviations from consolidated parameter snapshots weighted by empirical Fisher diagonals; (ii) \emph{replay-based} methods such as Gradient Episodic Memory (GEM)~\cite{lopezpaz2017gem} and Experience Replay (ER)~\cite{rolnick2019er}, which retain raw historical samples in memory buffers; and (iii) \emph{stream-mining and prequential adaptation} protocols~\cite{gama2013prequential}, which evaluate learners continuously via test-then-train error trajectories. While EWC removes sample storage, vanilla Online-EWC executes backpropagation on $100\%$ of arriving timesteps, incurring severe energy overhead and unnormalized Fisher stiffness on continuous regression streams with shifting error scales. Conversely, ER achieves strong retention at the expense of $\mathcal{O}(N)$ buffer storage, privacy exposure, and multi-sample gradient evaluations at every step. Recent bio-inspired work~\cite{pache2026,aguilar2026,oliveira2026f3agi} demonstrates that coupling homeostatic surprisal gating with metabolic energy budgets dramatically curtails redundant synaptic updates. F3-Edge advances this line of inquiry by bridging bioenergetic continual learning to \emph{delayed-feedback, multi-horizon quantile regression} on multi-million-row real physical grid telemetry and urban transit streams with zero replay memory.
+Our work sits at the intersection of continual learning, online time-series forecasting (OTSF) under concept drift, and bio-inspired metaplasticity.
+
+\paragraph{Classical Continual Learning.}
+Regularization approaches such as Elastic Weight Consolidation (EWC)~\cite{kirkpatrick2017ewc} and Online-EWC~\cite{schwarz2018progress} constrain quadratic parameter drift using empirical Fisher diagonals, while replay methods such as GEM~\cite{lopezpaz2017gem} and Experience Replay (ER)~\cite{rolnick2019er} retain past samples in memory buffers. On continuous regression streams, vanilla Online-EWC executes backpropagation on every arriving sample and suffers from unnormalized Fisher scale drift, whereas ER relies on $\mathcal{O}(N)$ sample storage and multi-sample backward passes per step.
+
+\paragraph{Contemporary Online Time-Series Forecasting (OTSF).}
+Recent OTSF research explicitly targets non-stationary concept drift and delayed multi-horizon feedback. \textbf{OneNet}~\cite{zhang2023onenet} combines two online forecasters capturing cross-time and cross-variable dependencies via reinforcement-weighted online ensembling under drift. \textbf{PROCEED}~\cite{zhao2025proceed} addresses delayed feedback in multi-horizon OTSF by estimating concept drift proactively between recent contexts and upcoming forecast windows before target maturation. \textbf{LEAF}~\cite{chen2025leaf} introduces a two-stage meta-learning scheme that extrapolates drift trajectories and adjusts online representations. Most closely aligned with our delayed-feedback setting, \textbf{Beyond Uniform Updates}~\cite{li2026beyond} challenges constant-rate online updates under delayed feedback by adapting update frequency and weighting to detected drift patterns. Unlike OneNet, PROCEED, and LEAF---which employ larger neural backbones, ensembling, or meta-adaptation networks updating continuously---F3-Edge investigates whether a single 3,632-parameter model with zero-overhead forward-only surprisal gating and zero replay buffer can sustain long-horizon stability on CPU-only edge hardware.
+
+\paragraph{Bio-Inspired Mistake Gating and Metaplasticity.}
+Pache and van Rossum~\cite{pache2026} demonstrate that gating synaptic plasticity strictly on prediction mistakes yields substantial energy and memory savings in continual learning. Aguilar, Zainal, and Kavehei~\cite{aguilar2026} (\textbf{SynGAP}) formalize biological metaplasticity as adaptive diagonal gradient preconditioning for incremental learning without replay. Building on our earlier F3-AGI v4.0 framework~\cite{oliveira2026f3agi}, F3-Edge adapts mistake-conditioned surprisal gating and scale-invariant metaplastic preconditioning to synchronous multi-entity, delayed-feedback quantile regression, and empirically tests their trade-offs against both classical baselines and fairly tuned continual learners.
 
 % =============================================================================
 % 3. METHODOLOGY
@@ -170,61 +189,56 @@ Continual learning under non-stationary distributions has historically focused o
 \label{sec:method}
 
 \subsection{Cache-Resident Residual Forecaster and Causal Welford Scaling}
-All baselines and ablations share an identical pure-NumPy \texttt{float32} architecture, \texttt{CompactResidualForecaster}, designed to fit wholly inside L1 CPU cache (14,528 bytes):
+All neural baselines and ablations share an identical pure-NumPy \texttt{float32} model, \texttt{CompactResidualForecaster} ($14{,}528$ bytes, L1-cache resident):
 \begin{equation}
   \label{eq:arch}
   h_t = (W_1 z_t + b_1) \odot \sigma(W_1 z_t + b_1), \qquad
   \hat{o}_t = W_2 h_t + W_{\text{skip}} z_t + b_2 \in \R^{16},
 \end{equation}
-where $z_t \in \R^{64}$ is the standardized input, $W_1 \in \R^{32 \times 64}$, $b_1 \in \R^{32}$, $W_2 \in \R^{16 \times 32}$, $W_{\text{skip}} \in \R^{16 \times 64}$, and $b_2 \in \R^{16}$, totaling exactly $|\theta| = 3,632$ contiguous \texttt{float32} parameters. The linear skip path $W_{\text{skip}} z_t$ provides fast autoregressive baseline tracking while the SiLU bottleneck captures nonlinear regime dynamics. Physical predictions clip $q_{50}$ to $[0, \infty)$ for head $0$ and $[0, 1]$ for heads $1..7$, enforcing quantile monotonicity $\hat{y}^{(q_{90})} \ge \hat{y}^{(q_{50})}$. Exact analytic gradients are verified against central finite differences across all parameter blocks.
-
-Inputs are standardized via a strictly causal \texttt{CausalWelfordScaler}~\cite{welford1962} maintaining per-feature running mean $\mu_{t-1}$ and variance $\sigma_{t-1}^2$:
+with $z_t \in \R^{64}$, $W_1 \in \R^{32 \times 64}$, $b_1 \in \R^{32}$, $W_2 \in \R^{16 \times 32}$, $W_{\text{skip}} \in \R^{16 \times 64}$, and $b_2 \in \R^{16}$ ($P = 3{,}632$ parameters). The linear skip path $W_{\text{skip}} z_t$ provides low-latency autoregressive tracking while the SiLU bottleneck captures nonlinear regime dynamics. Outputs clip $q_{50}$ to $[0, \infty)$ for head $0$ and $[0, 1]$ for heads $1..7$, enforcing $\hat{y}^{(q_{90})} \ge \hat{y}^{(q_{50})}$. Exact analytic gradients are verified against central finite differences. Inputs are standardized via a strictly causal \texttt{CausalWelfordScaler}~\cite{welford1962}:
 \begin{equation}
   \label{eq:welford}
-  z_t = \mathrm{clip}\!\left(\frac{x_t - \mu_{t-1}}{\sqrt{\sigma_{t-1}^2 + 10^{-4}}},\; -6.0,\; 6.0\right).
+  z_{t,e} = \mathrm{clip}\!\left(\frac{x_{t,e} - \mu_{t-1}}{\sqrt{\sigma_{t-1}^2 + 10^{-4}}},\; -6.0,\; 6.0\right),
 \end{equation}
-Initial statistics $(\mu_0, \sigma_0^2)$ and target scale $s_0$ are fitted exclusively on the chronological 30\% Calibration Split; during blind evaluation, \texttt{update($x_t$)} executes strictly \emph{after} step-$t$ prediction and training.
+initialized exclusively on the purged 30\% Calibration Split and updated strictly in Step B after all cohort predictions and gradient evaluations at timestamp $t$ complete.
 
 \subsection{Forward-Only Dual-EMA Homeostatic Surprisal Gating and Virtual ATP}
-A core engineering contribution of F3-Edge is \textbf{zero-overhead forward-only gating}. Standard gradient-norm or loss-delta triggers require executing backward passes or extra forward passes even on skipped steps. Instead, \fthree{} reuses the already-computed prequential output $\hat{o}_t$ to evaluate the scalar immediate loss $\ell_t = \mathcal{L}_{\text{imm}}(\hat{o}_t, \tilde{y}_t^{(0:2)})$ in $\mathcal{O}(1)$ arithmetic with zero array allocations.
-
-Because curtailment and traffic streams alternate between calm basal states ($y_t \approx 0$) and active high-variance regimes, a single global loss moving average severely miscalibrates surprisal---either gating off true regime shocks or triggering endlessly during active periods. We therefore maintain a \textbf{Dual-EMA homeostatic baseline} conditioned solely on causal context $c_t \in \{\text{basal}, \text{active}\}$ (determined in $\mathcal{O}(1)$ from realized immediate/matured targets and causal indicators $x_t[\text{was\_limited}_{t-1}]$, $x_t[\text{prev\_regime}_0]$, and regime run length):
+Rather than executing backward passes on skipped steps, \fthree{} reuses the already-computed Step-A forward output $\hat{o}_{t,e}$ to evaluate scalar immediate loss $\ell_{t,e} = \mathcal{L}_{\text{imm}}(\hat{o}_{t,e}, \tilde{y}_{t,e}^{(0:2)})$ in $\mathcal{O}(1)$ arithmetic. Because physical streams alternate between calm basal intervals ($y \approx 0$) and active high-variance regimes, we maintain a \textbf{Dual-EMA homeostatic baseline} conditioned on causal context $c_{t,e} \in \{\text{basal}, \text{active}\}$ (determined strictly from realized immediate/matured targets and causal step-$t$ indicators):
 \begin{equation}
   \label{eq:surprisal}
-  S_t = \frac{\ell_t}{\bar{\ell}_{t-1}^{(c_t)} + \epsilon_{c_t}}, \qquad
-  \bar{\ell}_t^{(c_t)} = (1 - \alpha_{c_t})\bar{\ell}_{t-1}^{(c_t)} + \alpha_{c_t} \ell_t,
+  S_{t,e} = \frac{\ell_{t,e}}{\bar{\ell}_{t-1}^{(c_{t,e})} + \epsilon_{c_{t,e}}}, \qquad
+  \bar{\ell}_t^{(c)} = (1 - \alpha_c)\bar{\ell}_{t-1}^{(c)} + \alpha_c \bar{\ell}_{t,\text{cohort}}^{(c)},
 \end{equation}
 with $(\alpha_{\text{basal}}, \epsilon_{\text{basal}}) = (0.05, 0.004)$ and $(\alpha_{\text{active}}, \epsilon_{\text{active}}) = (0.08, 0.008)$.
 
-Synaptic plasticity is regulated by a scalar \textbf{Virtual ATP} bioenergetic pool $A_t \in [0, A_{\max}]$ ($A_{\max}=15.0$, regeneration $\rho_{\text{ATP}}=0.50$/step, update cost $c_{\text{ATP}}=1.0$). At step $t$, $A_t \leftarrow \min(A_{\max}, A_{t-1} + \rho_{\text{ATP}})$, and an analytic backward pass executes if and only if:
+Each entity maintains a scalar \textbf{Virtual ATP} pool $A_{t,e} \in [0, A_{\max}]$ ($A_{\max}=15.0$, $\rho_{\text{ATP}}=0.50$/step, update cost $c_{\text{ATP}}=1.0$). After regenerating $A_{t,e} \leftarrow \min(A_{\max}, A_{t-1,e} + \rho_{\text{ATP}})$, entity $e$ passes the plasticity gate at timestamp $t$ if and only if:
 \begin{equation}
   \label{eq:gate}
-  \text{Gate}_t =
-  \underbrace{\big(S_t > \tau_{\text{gate}} \;\wedge\; A_t \ge c_{\text{ATP}}\big)}_{\text{Homeostatic Plasticity}}
+  \text{Gate}_{t,e} =
+  \underbrace{\big(S_{t,e} > \tau_{\text{gate}} \;\wedge\; A_{t,e} \ge c_{\text{ATP}}\big)}_{\text{Homeostatic Plasticity}}
   \;\vee\;
-  \underbrace{\big(S_t > \tau_{\text{emergency}}\big)}_{\text{Shock Override}}
+  \underbrace{\big(S_{t,e} > \tau_{\text{emergency}}\big)}_{\text{Shock Override}}
   \;\vee\;
-  \underbrace{\big(t < 64 \;\wedge\; A_t \ge c_{\text{ATP}}\big)}_{\text{Cold-Start Bootstrap}},
+  \underbrace{\big(n_{\text{seen}} < 64 \;\wedge\; A_{t,e} \ge c_{\text{ATP}}\big)}_{\text{Cold-Start Bootstrap}},
 \end{equation}
-with $\tau_{\text{emergency}} = 1.80$. When $\text{Gate}_t = \text{False}$, \textbf{zero} extra forward passes (including matured delayed inputs $x_{t-6}$) and \textbf{zero} backward passes occur, yielding exact $1{:}1$ parity between gradient evaluations and executed updates. When a severe regime shock occurs ($S_t > \tau_{\text{emergency}}$), the emergency override fires even if ATP is temporarily depleted, preventing missed curtailment ramps or rainstorm surges.
+with $\tau_{\text{emergency}} = 1.80$. Whenever $\text{Gate}_{t,e} = \text{False}$, zero extra forward passes and zero backward passes execute for entity $e$. As our \texttt{F3-No-ATP} ablation in Section~\ref{sec:ablations} reveals, when Dual-EMA surprisal suppresses updates to $\sim 19\%$ of steps ($< \rho_{\text{ATP}} = 0.50$), the Virtual ATP floor rarely binds; Dual-EMA surprisal gating is the primary active sparsity mechanism under typical operational regimes.
 
 \subsection{Scale-Invariant Mean-Normalized Fisher-EMA Preconditioning}
-Upon an active gate ($\text{Gate}_t = \text{True}$), we compute the causal 8-head gradient $g_t$ (averaging immediate step-$t$ and matured delayed step-$(t-6)$ gradients, globally clipped to $\norm{g_t}_2 \le 5.0$) and update the diagonal empirical Fisher EMA:
+Let $\mathcal{G}_t = \{e \in \mathcal{C}_t : \text{Gate}_{t,e} = \text{True}\}$. When $\mathcal{G}_t \neq \emptyset$, we compute each active entity's causal 8-head gradient $g_{t,e}$ strictly at frozen $(\theta_t, \mu_{t-1}, \sigma_{t-1}^2)$ (combining immediate step-$t$ and physically matured delayed targets, clipped to $\norm{g_{t,e}}_2 \le 5.0$), average across the gated cohort $g_t = \frac{1}{|\mathcal{G}_t|}\sum_{e \in \mathcal{G}_t} g_{t,e}$, and update the diagonal Fisher EMA:
 \begin{equation}
   \label{eq:fisher_ema}
   \tilde{F}_t = \gamma_F \tilde{F}_{t-1} + (1 - \gamma_F)\, g_t^{\odot 2}, \qquad \gamma_F = 0.96.
 \end{equation}
-Unlike raw inverse-Fisher preconditioning---whose effective learning rate shrinks whenever gradient magnitudes surge during active curtailment episodes---we normalize $\tilde{F}_t$ by its global mean and re-normalize the preconditioner $P_t$ to exact unit mean directional gain:
+To keep the effective step size invariant to shifting loss scales, we normalize $\tilde{F}_t$ by its mean and normalize the preconditioner $P_t$ to exact unit mean gain:
 \begin{equation}
   \label{eq:precond}
   \hat{F}_t = \frac{\tilde{F}_t}{\mathrm{mean}(\tilde{F}_t) + 10^{-8}}, \qquad
   \tilde{P}_t = \big(\hat{F}_t + \lambda_{\text{damp}}\big)^{-1/2}, \qquad
   P_t = \frac{\tilde{P}_t}{\mathrm{mean}(\tilde{P}_t) + 10^{-8}}.
 \end{equation}
-This scale-invariant geometry preserves the calibrated step size $\eta$ across shifting variance regimes while preferentially routing plasticity away from high-curvature, historically critical synapses into low-Fisher residual capacity.
 
 \subsection{Sparse Top-Quantile Multi-Regime Synaptic Anchoring}
-To further guard against long-horizon drift across recurring operational regimes without storing data samples, \fthree{} maintains per-regime consolidated parameter anchors $(\theta_r^*, F_r^*)$ in $\mathcal{O}(K|\theta|)$ memory ($\approx 174$\,KB for $K=6$). During calm, low-surprisal steps ($S_t \le 1.25$) after initial warmup, the active causal regime $r = r_{t-1}$ updates its scale-normalized anchor via slow EMA ($\beta = 0.05$), incrementally refreshing the precision-weighted aggregate $\theta^* = (\sum_r F_r^* \odot \theta_r^*) / (\sum_r F_r^* + 10^{-8})$. Crucially, to avoid over-constraining fast-adapting weights, anchor pullback is restricted strictly to the \textbf{top 20\%} of parameters ($q_{\text{top}} = 0.80$) by aggregate regime Fisher importance:
+To retain prior operational regimes without replay buffers, \fthree{} stores per-regime consolidated anchors $(\theta_r^*, F_r^*)$ ($r \in \{0, \dots, K-1\}$). On calm, low-surprisal entity observations ($S_{t,e} \le 1.25$) after initial warmup, causal regime $r = r_{t-1,e}$ updates its anchor via slow EMA ($\beta = 0.05$), refreshing the precision-weighted aggregate $\theta^* = (\sum_r F_r^* \odot \theta_r^*) / (\sum_r F_r^* + 10^{-8})$. Pullback is restricted to the \textbf{top 20\%} of parameters ($q_{\text{top}} = 0.80$) by aggregate Fisher importance:
 \begin{equation}
   \label{eq:sparse_anchor}
   F_{\text{sparse}, i}^* =
@@ -233,10 +247,11 @@ To further guard against long-horizon drift across recurring operational regimes
     0, & \text{otherwise.}
   \end{cases}
 \end{equation}
-The final parameter update is:
+Matching the implementation exactly, the anchor gradient is added to $g_t$ prior to Fisher preconditioning and element-wise step clipping:
 \begin{equation}
   \label{eq:update}
-  \Delta\theta_t = \mathrm{clip}\!\Big(-\eta \, P_t \odot \big(g_t + \lambda_{\text{anchor}} \, F_{\text{sparse}}^* \odot (\theta_t - \theta^*)\big),\; -0.08,\; 0.08\Big), \qquad
+  g_t^{\text{eff}} = g_t + \lambda_{\text{anchor}} \, F_{\text{sparse}}^* \odot (\theta_t - \theta^*), \qquad
+  \Delta\theta_t = \mathrm{clip}\!\big(-\eta \, P_t \odot g_t^{\text{eff}},\; -0.08,\; 0.08\big), \qquad
   \theta_{t+1} = \theta_t + \Delta\theta_t.
 \end{equation}
 
@@ -244,24 +259,22 @@ The final parameter update is:
 \centering
 \fbox{\parbox{0.96\linewidth}{%
 \small
-\textbf{Algorithm 1:} \fthree{} for Task-Free Delayed-Feedback Continuous Regression\par\vspace{3pt}\hrule\vspace{4pt}
-\textbf{Require:} Initialized \texttt{CompactResidualForecaster} $\theta_0$ ($|\theta|=3{,}632$), calibrated \texttt{CausalWelfordScaler}, per-entity 6-step \texttt{EntityDelayBuffer}, frozen $(\eta, \tau_{\text{gate}}, \lambda_{\text{anchor}}, \lambda_{\text{damp}}, q_{\text{top}})$.
+\textbf{Algorithm 1:} Synchronous Cohort \fthree{} for Task-Free Delayed-Feedback Regression\par\vspace{3pt}\hrule\vspace{4pt}
+\textbf{Require:} \texttt{CompactResidualForecaster} $\theta_0$ ($P=3{,}632$), calibrated \texttt{CausalWelfordScaler}, per-entity 6-step \texttt{EntityDelayBuffer}, frozen $(\eta, \tau_{\text{gate}}, \lambda_{\text{anchor}}, \lambda_{\text{damp}}, q_{\text{top}})$.
 \par\vspace{3pt}
-\textbf{For} $t = 1, \dots, T$ \textbf{do:}
+\textbf{For each global timestamp cohort} $\mathcal{C}_t$ (ordered strictly by $t_{\text{global}}\ \text{ASC}$, canonicalized by $e\ \text{ASC}$) \textbf{do:}
 \begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{Test (Predict):} $z_t \leftarrow \text{Scaler.transform}(x_t)$; compute $(\hat{o}_t, h_t) \leftarrow \text{Forward}(\theta_t, z_t)$; emit physical $(\hat{y}_t^{(q_{50})}, \hat{y}_t^{(q_{90})})$.
-  \item \textbf{Causal Maturation:} Pop matured $(x_{t-6}, y_{t-6}^{(2:8)})$ from entity delay buffer and push $(x_t, y_t^{(2:8)})$.
-  \item \textbf{Regenerate ATP:} $A_t \leftarrow \min(A_{\max}, A_{t-1} + \rho_{\text{ATP}})$.
-  \item \textbf{Forward-Only Surprisal:} Compute scalar $\ell_t$ from cached $\hat{o}_t$ and immediate $y_t^{(0:2)}$; determine causal context $c_t \in \{\text{basal}, \text{active}\}$; compute $S_t$ and update $\bar{\ell}_t^{(c_t)}$ via Eq.~\eqref{eq:surprisal}.
-  \item \textbf{Homeostatic Gate Decision:} Evaluate $\text{Gate}_t$ (Eq.~\eqref{eq:gate}):
+  \item \textbf{Step A -- Synchronous Test (Frozen $\theta_t$, Scaler$_{t-1}$):} For all $e \in \mathcal{C}_t$, compute $z_{t,e} \leftarrow \text{Scaler.transform}(x_{t,e})$, $(\hat{o}_{t,e}, h_{t,e}) \leftarrow \text{Forward}(\theta_t, z_{t,e})$, emit $(\hat{y}_{t,e}^{(q_{50})}, \hat{y}_{t,e}^{(q_{90})})$, and log prequential errors.
+  \item \textbf{Step B1 -- Causal Maturation \& Forward-Only Gating:} For each $e \in \mathcal{C}_t$: pop matured $(x_{\tau,e}, y_{\tau,e}^{(2:8)})$ only if $\text{ts}_{t,e} - \text{ts}_{\tau,e} \ge H \cdot \Delta_{\text{slot}}$, push $(x_{t,e}, y_{t,e}^{(2:8)}, \text{ts}_{t,e})$; regenerate $A_{t,e}$; compute scalar $\ell_{t,e}$ and surprisal $S_{t,e}$ (Eq.~\eqref{eq:surprisal}) and evaluate $\text{Gate}_{t,e}$ (Eq.~\eqref{eq:gate}).
+  \item \textbf{Step B2 -- Synchronous Cohort Update:} Let $\mathcal{G}_t = \{e \in \mathcal{C}_t : \text{Gate}_{t,e}=\text{True}\}$.
   \begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
-    \item \emph{If $\text{Gate}_t$ is False:} Skip backprop ($N_{\text{avoid}} \leftarrow N_{\text{avoid}} + 1$, $\Delta\theta_t = 0$); optionally consolidate sparse regime anchor for $r_{t-1}$ if $S_t \le 1.25$.
-    \item \emph{If $\text{Gate}_t$ is True:} Consume ATP $A_t \leftarrow \max(0, A_t - c_{\text{ATP}})$; compute exact 8-head causal gradient $g_t$ on $(z_t, y_t^{(0:2)})$ and matured $(z_{t-6}, y_{t-6}^{(2:8)})$ with $\norm{g_t}_2 \le 5.0$; update Fisher-EMA $\tilde{F}_t$ (Eq.~\eqref{eq:fisher_ema}) and unit-mean preconditioner $P_t$ (Eq.~\eqref{eq:precond}); apply metaplastic update $\theta_{t+1} = \theta_t + \Delta\theta_t$ (Eq.~\eqref{eq:update}) and log $M_1 \mathrel{+}= \norm{\Delta\theta_t}_1$.
+    \item For $e \notin \mathcal{G}_t$: skip backprop ($N_{\text{avoid}} \mathrel{+}= 1$); refresh regime anchor for $r_{t-1,e}$ if $S_{t,e} \le 1.25$.
+    \item If $\mathcal{G}_t \neq \emptyset$: consume ATP for $e \in \mathcal{G}_t$; compute exact 8-head gradients $g_{t,e}$ at frozen $(\theta_t, \text{Scaler}_{t-1})$; average $g_t = |\mathcal{G}_t|^{-1}\sum_{e \in \mathcal{G}_t} g_{t,e}$; update $\tilde{F}_t, P_t$ (Eqs.~\eqref{eq:fisher_ema}--\eqref{eq:precond}); apply $\theta_{t+1} = \theta_t + \Delta\theta_t$ (Eq.~\eqref{eq:update}) and log $M_1 \mathrel{+}= \norm{\Delta\theta_t}_1$.
   \end{itemize}
-  \item \textbf{Post-Prediction Scaler Update:} $\text{Scaler.update}(x_t)$.
+  \item \textbf{Step B3 -- Post-Update Scaler \& EMA Refresh:} Update Dual-EMA baselines and $\text{Scaler.update}(x_{t,e})$ for all $e \in \mathcal{C}_t$.
 \end{enumerate}
 }}
-\caption{Pseudocode of \fthree{} for task-free, delayed-feedback continuous multi-horizon regression with zero replay buffer.}
+\caption{Synchronous global-timestamp pseudocode of \fthree{} eliminating cross-entity temporal leakage while preserving bit-exact permutation invariance within each timestamp cohort.}
 \label{alg:f3_edge}
 \end{figure}
 
@@ -272,26 +285,25 @@ The final parameter update is:
 \label{sec:setup}
 
 \subsection{Real Brazilian ONS Constrained-off Dataset (v1.5, 4,032,432 Records)}
-We ingest 24 official monthly Parquet datasets from the ONS Open Data Portal (\texttt{restricao\_coff\_eolica\_usi} and \texttt{restricao\_coff\_fotovoltaica}, Data Dictionary v1.5, September 2026)~\cite{ons2026} spanning 12 full months from \texttt{2025-11} through \texttt{2026-10} at 30-minute temporal resolution. Using an out-of-core DuckDB and PyArrow pipeline (\texttt{f3\_edge\_ons\_pipeline.py}, capped at 384\,MB DuckDB memory, zero Pandas), all 24 files are reconciled into a unified Hive-partitioned Parquet store of exactly \textbf{4,032,432 records}.
+We ingest 24 official monthly Parquet files from the ONS Open Data Portal (\texttt{restricao\_coff\_eolica\_usi} and \texttt{restricao\_coff\_fotovoltaica}, Data Dictionary v1.5, September 2026)~\cite{ons2026} covering 12 months from \texttt{2025-11} through \texttt{2026-10} at 30-minute resolution. An out-of-core DuckDB/PyArrow pipeline (\texttt{f3\_edge\_ons\_pipeline.py}, 384\,MB DuckDB cap, zero Pandas) reconciles all 24 files into \textbf{4,032,432 unified records}, preserving exact v1.5 \texttt{NULL} vs.\ \texttt{0.0}\,MW limit semantics (\texttt{NULL} = unconstrained, \texttt{0.0}\,MW = 100\% zero-injection order) and backfilling missing GNRa on constrained intervals causally via $\max(0, \text{val\_geracaoreferencia} - \text{val\_geracao})$.
 
-Domain-specific semantic fidelity is strictly enforced during reconciliation:
+Crucially, to eliminate cohort-selection leakage, the Top-8 plant complexes are selected by ranking cumulative curtailed energy (\texttt{SUM(val\_geracaonaorealizadaapurada)}) strictly over the \textbf{first 30\% chronological calibration window} (\texttt{cohort\_selection\_cutoff\_utc = 2026-02-18 11:30:00}), never inspecting the 70\% blind evaluation period:
 \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{\texttt{NULL} vs.\ \texttt{0.0}\,MW Generation Limit Semantics:} In ONS v1.5 telemetry, a \texttt{NULL} value in \texttt{val\_geracaolimitada} denotes an \emph{unconstrained} interval (2,535,535 rows), whereas an explicit numeric \texttt{0.0} denotes an active \emph{100\% zero-injection curtailment order} (106,432 rows). Conflating \texttt{NULL} with \texttt{0.0} would catastrophically corrupt curtailment targets; our pipeline encodes both states cleanly via explicit binary indicators (\texttt{was\_limited\_tm1}, \texttt{was\_zero\_shutdown\_tm1}).
-  \item \textbf{GNRa Backfill Rules:} The v1.5 audited frustrated-generation column \texttt{val\_geracaonaorealizadaapurada} (GNRa) is null on unconstrained intervals (2,535,535 backfilled to \texttt{0.0}\,MW) and, if missing on any constrained record, backfilled causally via $\max(0, \text{val\_geracaoreferencia} - \text{val\_geracao})$.
-  \item \textbf{Two Spatial Granularities:} (1) \emph{Plant-Level (Primary)}: the Top-8 highest-curtailment wind and solar complexes spanning three subsystems---Arinos 2 500\,kV (\texttt{CJU\_MGARN}, MG, UFV), Jana\'{u}ba (\texttt{CJU\_MGJAN}, MG, UFV), Caju (\texttt{CJU\_RNCAJ1}, RN, EOL), Monte Verde (\texttt{CJU\_RNEMVD}, RN, EOL), Rio do Vento (\texttt{CJU\_RNRDV}, RN, EOL), Rio do Vento Expans\~{a}o (\texttt{CJU\_RNRVE}, RN, EOL), Santo Agostinho (\texttt{CJU\_RNSAG}, RN, EOL), and Santa Vit\'{o}ria do Palmar (\texttt{CJU\_RSSVPA}, RS, EOL)---yielding \textbf{140,104 causal steps} and 6,521 regime switches across \texttt{UNCONSTRAINED} (71,949), \texttt{REL\_LOC} (5,876), \texttt{REL\_SIS} (902), \texttt{CNF} (27,059), and \texttt{ENE} (34,318; \texttt{PAR} had 0 occurrences). (2) \emph{State-Level (Secondary)}: all 13 subsystem-state aggregates (\texttt{NE\_BA}, \texttt{NE\_CE}, \texttt{NE\_PB}, \texttt{NE\_PE}, \texttt{NE\_PI}, \texttt{NE\_RN}, \texttt{N\_MA}, \texttt{SE\_GO}, \texttt{SE\_MG}, \texttt{SE\_MS}, \texttt{SE\_SP}, \texttt{S\_RS}, \texttt{S\_SC}), yielding \textbf{207,701 causal steps} and 9,539 regime switches.
+  \item \textbf{Plant-Level (Primary):} The 8 calibration-selected complexes---Serra do Assuru\'{a} (\texttt{CJU\_BASAR}, BA, EOL), Arinos 2 500\,kV (\texttt{CJU\_MGARN}, MG, UFV), Jana\'{u}ba (\texttt{CJU\_MGJAN}, MG, UFV), Mossor\'{o} II (\texttt{CJU\_RN4EMSD}, RN, EOL), Serra do Mel A (\texttt{CJU\_RN5ESMA}, RN, EOL), Serra do Mel B (\texttt{CJU\_RN5ESMB}, RN, EOL), Caju (\texttt{CJU\_RNCAJ1}, RN, EOL), and Rio do Vento (\texttt{CJU\_RNRDV}, RN, EOL)---sorted globally by \texttt{(din\_instante ASC, entity\_id ASC)}, yielding \textbf{140,104 causal steps} and 6,781 regime switches across \texttt{UNCONSTRAINED} (80,228), \texttt{REL\_LOC} (1,555), \texttt{REL\_SIS} (1,857), \texttt{CNF} (18,079), and \texttt{ENE} (38,385; \texttt{PAR} had 0 occurrences).
+  \item \textbf{State-Level (Secondary):} All 13 subsystem-state aggregates (\texttt{NE\_BA}, \texttt{NE\_CE}, \texttt{NE\_PB}, \texttt{NE\_PE}, \texttt{NE\_PI}, \texttt{NE\_RN}, \texttt{N\_MA}, \texttt{SE\_GO}, \texttt{SE\_MG}, \texttt{SE\_MS}, \texttt{SE\_SP}, \texttt{S\_RS}, \texttt{S\_SC}) sorted globally, yielding \textbf{207,701 causal steps} and 9,539 regime switches.
 \end{itemize}
 
-Table~\ref{tab:features} summarizes the unified $D=64$ strictly causal feature contract shared seamlessly across the ONS electrical grid and SPTrans urban mobility streams without altering a single weight dimension in \texttt{CompactResidualForecaster}.
+Table~\ref{tab:features} documents the shared $D=64$ causal \texttt{float32} feature contract used identically on ONS and on the supplementary synthetic mobility stress test.
 
 \begin{table}[t]
 \centering
-\caption{Unified $D=64$ strictly causal \texttt{float32} feature contract shared between ONS Power Grid and SPTrans Urban Mobility without architectural changes. Every dynamic input uses strictly observations $\le t-1$.}
+\caption{Unified $D=64$ strictly causal \texttt{float32} feature contract shared between real ONS Power Grid streams and the supplementary synthetic SPTrans/CET-SP corridor stress test. Every dynamic feature uses strictly observations $\le t-1$.}
 \label{tab:features}
 \footnotesize
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{clll}
 \toprule
-Indices & Count & ONS Power Grid Semantics & SPTrans Urban Mobility Semantics \\
+Indices & Count & Real ONS Power Grid Semantics & Synthetic SPTrans/CET-SP Corridor Semantics \\
 \midrule
 $0\text{--}6$ & 7 & Lags $\{1,2,3,6,12,48,336\}$ of curtailment ratio & Lags $\{1,2,3,6,12,48,336\}$ of delay/bunching ratio \\
 $7\text{--}13$ & 7 & Lags of realized generation (\texttt{val\_geracao}, MW) & Lags of corridor commercial speed (km/h) \\
@@ -305,48 +317,64 @@ $56\text{--}63$ & 8 & Cyclical $(\sin,\cos)$ slot/doy/dow, restr.\ min, $\Delta 
 \end{tabular}}
 \end{table}
 
-\subsection{Strict 30\%/70\% Chronological Split, Baselines, and Hardware Envelope}
-To guarantee zero hyperparameter leakage, each feature store is partitioned strictly chronologically into a \textbf{30\% Calibration Split} and a \textbf{70\% Blind Evaluation Split}:
+\subsection{Purged 30\%/70\% Split, Fair Baseline Calibration, and Hardware Envelope}
+Each globally sorted feature store is partitioned chronologically into a \textbf{30\% Calibration Split}, a \textbf{6-step purged embargo window} ($H \cdot \Delta_{\text{slot}} = 3$\,h on ONS; $90$\,min on mobility) ensuring zero multi-horizon calibration targets mature inside the evaluation period, and a \textbf{70\% Blind Evaluation Split}:
 \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{ONS Plant-Level:} Calibration (\texttt{2025-11-01 00:30} $\to$ \texttt{2026-02-18 11:00 UTC}, 42,024 steps, $s_0 = 273.118$\,MW); Blind Eval (\texttt{2026-02-18 11:00} $\to$ \texttt{2026-10-31 20:30 UTC}, \textbf{98,080 steps}).
-  \item \textbf{ONS State-Level:} Calibration (\texttt{2025-11-01 00:30} $\to$ \texttt{2026-02-27 00:30 UTC}, 62,304 steps, $s_0 = 1996.225$\,MW); Blind Eval (\texttt{2026-02-27 00:30} $\to$ \texttt{2026-10-31 20:30 UTC}, \textbf{145,397 steps}).
+  \item \textbf{ONS Plant-Level:} Calibration (\texttt{2025-11-01 00:30} $\to$ \texttt{2026-02-18 08:00 UTC}, 41,976 steps, $s_0 = 315.684$\,MW); Embargo (48 purged steps); Blind Eval (\texttt{2026-02-18 11:00} $\to$ \texttt{2026-10-31 20:30 UTC}, \textbf{98,080 steps}).
+  \item \textbf{ONS State-Level:} Calibration (\texttt{2025-11-01 00:30} $\to$ \texttt{2026-02-26 21:30 UTC}, 62,238 steps, $s_0 = 1999.025$\,MW); Embargo (66 purged steps); Blind Eval (\texttt{2026-02-27 00:30} $\to$ \texttt{2026-10-31 20:30 UTC}, \textbf{145,397 steps}).
 \end{itemize}
-On the Calibration Split alone, a deterministic 12-trial 2-stage coordinate search selects and freezes \fthree{} hyperparameters. Remarkably, both Plant-Level and State-Level calibration independently converged to the exact same configuration: $\eta = 0.0045$, $\tau_{\text{gate}} = 0.85$, $\lambda_{\text{anchor}} = 0.05$, $\lambda_{\text{damp}} = 0.25$, and $q_{\text{top}} = 0.80$.
 
-We benchmark six continual learners across three deterministic seeds (\texttt{42, 137, 2027}, reporting $\text{mean} \pm \text{std}$, $\text{ddof}=1$) on identical initialized forecasters: (1) \texttt{Static-Holdout} (trains on first 20\% of eval steps, then freezes, $\uavoid=80\%$); (2) \texttt{Periodic-Retrain} (336-step sliding buffer, 3 epochs every 336 steps); (3) \texttt{Online-Adam}~\cite{kingma2015adam} (100\% update rate, $\text{lr}=1.2\times 10^{-3}$); (4) \texttt{Online-EWC}~\cite{kirkpatrick2017ewc,schwarz2018progress} (100\% update rate, $\lambda_{\text{EWC}}=12.0$); (5) \texttt{Experience-Replay-500}~\cite{rolnick2019er} (500-slot regime-stratified reservoir buffer, 4-sample replay minibatch every step); and (6) \textbf{\fthree{}} (0 replay slots). All experiments execute on a single consumer laptop CPU (Intel Core i7-11370H, 35.0\,W TDP, Windows 11, pure CPU NumPy, zero GPU), recording a peak RSS of just \textbf{212.18\,MB} on ONS and \textbf{179.10\,MB} on SPTrans.
+To guarantee fair comparison across all controllers, we benchmark \textbf{nine methods} across 3 deterministic seeds (\texttt{42, 137, 2027}, $\text{mean} \pm \text{std}$, $\text{ddof}=1$) and run equivalent hyperparameter grid searches strictly on the purged Calibration Split for every tunable baseline (4--9 trials each, matching \fthree{}'s 15-trial coordinate search):
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item \texttt{Naive-Persistence} (zero-parameter classical baseline repeating $y_{t-1}$ across all horizons);
+  \item \texttt{Seasonal-Persistence-24h} (zero-parameter 48-slot / 24-hour diurnal lag baseline);
+  \item \texttt{Online-Linear-Ridge} (calibrated online linear model, Plant: $\text{lr}=1.5\times 10^{-3}$, $\text{wd}=10^{-4}$);
+  \item \texttt{Static-Holdout} (trains on first 20\% of blind steps then freezes; Plant: $\text{lr}=6\times 10^{-4}$);
+  \item \texttt{Periodic-Retrain} (336-step buffer, 3 epochs every 336 cohorts; Plant: $\text{lr}=1.2\times 10^{-3}$);
+  \item \texttt{Online-Adam}~\cite{kingma2015adam} (100\% update rate; Plant: $\text{lr}=6\times 10^{-4}$);
+  \item \texttt{Online-EWC}~\cite{kirkpatrick2017ewc,schwarz2018progress} (100\% update rate; Plant: $\text{lr}=6\times 10^{-4}$, $\lambda_{\text{EWC}}=2.0$);
+  \item \texttt{Experience-Replay-500}~\cite{rolnick2019er} (500-slot regime-stratified buffer; Plant: $\text{lr}=3\times 10^{-4}$);
+  \item \textbf{\fthree{}} (0 replay slots; Plant frozen: $\eta=0.003$, $\tau_{\text{gate}}=1.15$, $\lambda_{\text{anchor}}=0.25$; State frozen: $\eta=0.003$, $\tau_{\text{gate}}=1.15$, $\lambda_{\text{anchor}}=0.05$).
+\end{enumerate}
+All runs execute on a single consumer laptop CPU (Intel Core i7-11370H, 35.0\,W rated TDP, Windows 11, pure CPU NumPy, zero GPU), recording a peak RSS of \textbf{211.06\,MB} on ONS and \textbf{171.69\,MB} on synthetic mobility.
 
-\subsection{Cross-Domain Urban Mobility Setup (SPTrans S\~{a}o Paulo Corridors)}
-To test whether \fthree{} generalizes across physical domains without any architectural modification, \texttt{f3\_edge\_sptrans\_mobility.py} evaluates the exact same 3,632-parameter forecaster and $D=64$ causal feature layout on 60 days of 15-minute bus corridor telemetry (\textbf{46,080 causal steps}: 13,824 calibration / \textbf{32,256 blind eval steps}) across 8 structural S\~{a}o Paulo corridors (\emph{Expresso Tiradentes, Santo Amaro--9 de Julho, Inajar de Souza, Pirituba--Lapa, Campo Limpo--Rebou\c{c}as, Paes de Barros, Vereador Jos\'{e} Diniz, Itaquera--L\'{i}der}). The module supports live SPTrans Olho Vivo v2.1 authentication when \texttt{SPTRANS\_TOKEN} is supplied, local GTFS schedule ingestion, and deterministic offline synthesis calibrated to official SPTrans/CET-SP commercial speed, headway-bunching CV, and subtropical convective rain-shock distributions (recorded explicitly as provenance \texttt{cet\_sptrans\_calibrated\_corridor\_twin})~\cite{sptrans2025}. The five operational regimes are \texttt{0=FREE\_FLOW} (29,771 steps), \texttt{1=MORNING\_PEAK} (5,075), \texttt{2=EVENING\_PEAK} (4,732), \texttt{3=SEVERE\_CONGESTION\_RAIN\_SHOCK} (1,201), and \texttt{4=WEEKEND\_REDUCED\_FLEET} (5,301; 2,002 switches), predicting excess travel delay in minutes ($s_0 = 51.051$\,min) and delay/bunching severity $y_t \in [0, 1]$ over 6 future 15-minute horizons ($+15$ to $+90$\,min).
+\subsection{Supplementary Synthetic Urban Mobility Stress Test (SPTrans/CET-SP Parameterized)}
+To test \textbf{architectural reuse from scratch} (training the exact same 3,632-parameter architecture and $D=64$ layout on a non-grid domain, explicitly distinct from cross-domain trained weight transfer), \texttt{f3\_edge\_sptrans\_mobility.py} generates a deterministic 60-day synthetic urban mobility stress test (\textbf{46,080 causal steps}: 13,776 calibration, 48 purged embargo steps, \textbf{32,256 blind eval steps}) across 8 corridors parameterized by published S\~{a}o Paulo (SPTrans/CET-SP) bus-corridor commercial speed, headway-bunching, and convective rain-shock distributions (\texttt{cet\_sptrans\_calibrated\_corridor\_twin})~\cite{sptrans2025}. \textbf{This stress test is synthetic and NOT live empirical field telemetry.} Its five regimes are \texttt{FREE\_FLOW} (29,767), \texttt{MORNING\_PEAK} (5,076), \texttt{EVENING\_PEAK} (4,734), \texttt{SEVERE\_CONGESTION\_RAIN\_SHOCK} (1,203), and \texttt{WEEKEND\_REDUCED\_FLEET} (5,300; 2,010 switches), forecasting excess delay ($s_0 = 52.169$\,min) and severity ratio over 6 future 15-minute horizons ($+15$ to $+90$\,min).
 
 % =============================================================================
 % 5. EMPIRICAL RESULTS
 % =============================================================================
-\section{Empirical Results, Ablations, and Economic Dispatch}
+\section{Empirical Results, Ablations, and Illustrative Economic Evaluation}
 \label{sec:results}
 
-\subsection{Primary Real ONS Benchmark (Table~\ref{tab:h3_baselines} and Figure~\ref{fig:pareto})}
-Table~\ref{tab:h3_baselines} summarizes the 3-seed blind evaluation across 98,080 plant-level steps on real ONS v1.5 Constrained-off telemetry. \fthree{} decisively clears all three pre-registered Hypothesis H3 Go/No-Go gates (\textbf{Overall Decision: GO}):
+\subsection{Primary Real ONS Plant-Level Benchmark (Table~\ref{tab:h3_baselines} and Figure~\ref{fig:pareto})}
+Table~\ref{tab:h3_baselines} reports the 3-seed blind evaluation across 98,080 leak-free plant-level steps on real ONS v1.5 telemetry. Eliminating cross-entity leakage and tuning all baselines fairly reveals a clear, scientifically instructive picture:
 \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{Dominant Predictive Accuracy Without Replay:} With zero replay slots, \fthree{} achieves the lowest Active-Regime MAE ($0.0551 \pm 0.0009$), lowest $q_{50}$ Pinball loss ($0.0345 \pm 0.0001$), lowest $q_{90}$ Pinball loss ($0.0217 \pm 0.0002$), and lowest 3-hour multi-horizon $H_{1..6}$ MAE ($0.0753 \pm 0.0004$) among all six methods. It outperforms \texttt{Experience-Replay-500} by $5.1\%$ on Active MAE ($0.0551$ vs.\ $0.0580$), $6.5\%$ on Transition Shock MAE ($0.0427$ vs.\ $0.0457$), $18.5\%$ on $L_{q_{50}}$, and $8.4\%$ on $L_{q_{90}}$, while reducing error by $73.4\%$--$78.1\%$ relative to \texttt{Static-Holdout}.
-  \item \textbf{Extreme Metabolic and Energy Frugality:} \fthree{} avoids $\uavoid = 72.2 \pm 0.4\%$ of all gradient updates, slashing cumulative $L_1$ synaptic plasticity cost $M_1$ to $2{,}950.3 \pm 50.2$---a \textbf{97.02\% reduction} versus \texttt{Online-Adam} ($98{,}948.9$), \textbf{96.79\%} versus \texttt{Online-EWC} ($91{,}776.5$), and \textbf{96.38\%} versus \texttt{Experience-Replay-500} ($81{,}541.1$). In physical compute telemetry, it runs at $0.1646$\,ms/step ($558.54$\,J total), achieving a \textbf{4.36$\times$ energy reduction} relative to \texttt{Experience-Replay-500} ($2{,}437.42$\,J) and $2.08\times$ relative to \texttt{Online-EWC} ($1{,}159.56$\,J).
-  \item \textbf{Zero-Replay Continual Stability:} Backward Transfer Forgetting drops to $\bwt = 2.74 \pm 1.00\%$, more than $4.2\times$ lower than \texttt{Online-Adam} ($11.51\%$), $3.7\times$ lower than \texttt{Online-EWC} ($10.15 \pm 15.78\%$), $2.8\times$ lower than \texttt{Periodic-Retrain} ($7.73\%$), and even $1.66\times$ lower than 500-slot replay ($4.54\%$).
+  \item \textbf{Gate 1 (Frugality) -- PASS:} \fthree{} avoids $\uavoid = 81.1 \pm 0.3\%$ of gradient updates and reduces cumulative plasticity cost $M_1$ to $199.0 \pm 5.3$---\textbf{97.12\% lower} than calibrated \texttt{Online-Adam} ($6{,}910.0$), \textbf{97.10\% lower} than \texttt{Online-EWC} ($6{,}863.2$), and \textbf{93.27\% lower} than \texttt{Experience-Replay-500} ($2{,}956.0$). Its TDP-scaled CPU-time energy proxy ($\eproxy = 641.12 \pm 19.54$\,J at $0.1871$\,ms/step) is $1.74\times$ lower than \texttt{Experience-Replay-500} ($1{,}115.99$\,J) and $1.42\times$ lower than \texttt{Online-EWC} ($907.81$\,J).
+  \item \textbf{Gate 2 (Zero-Replay Stability) -- PASS:} With zero replay slots, \fthree{} holds calibration-probe Regime-Revisit Forgetting to $\rrfp = 8.44 \pm 1.91\%$ ($\bwts = 3.77 \pm 1.40\%$) across all five observed physical regimes (covering 82, 20, 38, 63, and 75 macro-episodes respectively). By contrast, calibrated \texttt{Online-Adam} ($28.25\%$), \texttt{Online-EWC} ($28.10\%$), \texttt{Online-Linear-Ridge} ($18.69\%$), and \texttt{Periodic-Retrain} ($18.29\%$) all suffer $2.2\times$--$3.3\times$ higher forgetting.
+  \item \textbf{Gate 3 (Predictive Parity) -- FAIL (Overall Decision: NO-GO):} Under fair calibration, \texttt{Experience-Replay-500} ($\text{lr}=3\times 10^{-4}$) achieves Active MAE $0.0503 \pm 0.0001$ (256-day block-bootstrap 95\% CI $[0.0488, 0.0517]$) and \texttt{Naive-Persistence} achieves $0.0523$ (CI $[0.0507, 0.0539]$), whereas \fthree{} records Active MAE $0.0788 \pm 0.0036$ (CI $[0.0758, 0.0821]$), Shock MAE $0.0555 \pm 0.0034$ (CI $[0.0532, 0.0579]$), $L_{q_{50}} = 0.0350$ (CI $[0.0331, 0.0368]$), and $L_{q_{90}} = 0.0279$ (CI $[0.0262, 0.0297]$). While \fthree{} still beats \texttt{Online-Linear-Ridge} ($0.0861$) and \texttt{Static-Holdout} ($0.0812$) and improves on \texttt{Online-Adam} in $L_{q_{50}}$ ($0.0350$ vs.\ $0.0355$) and $H_{1..6}$ MAE ($0.0752$ vs.\ $0.0773$), it falls outside the predefined $\le 2\%$ ER-500 parity threshold and $\ge 15\%$ Static-Holdout margin.
+  \item \textbf{Why Gate 3 Tightened (Calibration Audit Diagnosis):} Appendix Table~\ref{tab:app_calib} pinpoints the mechanism. On the leak-free calibration split, higher learning rates ($\eta = 0.012$--$0.020$) achieved substantially lower calibration Active MAE ($0.0628$--$0.0668$), but pushed calibration $\rrfp$ to $21\%$--$25\%$, violating the strict $\le 10\%$ Gate 2 constraint. Consequently, the constraint-enforcing calibration loop selected conservative plasticity ($\eta=0.003$, $\tau_{\text{gate}}=1.15$, $\lambda_{\text{anchor}}=0.25$), prioritizing stability over raw MAE tracking.
+  \item \textbf{Quantile Calibration (PICP):} On active intervals, \fthree{} achieves $53.7\%$ coverage for $q_{50}$ (close to the $50\%$ nominal target; overall $76.5\%$) and $75.8\%$ for $q_{90}$ (under-covering the $90\%$ upper-tail target due to conservative updates; overall $87.1\%$), compared to $53.3\%/86.4\%$ for \texttt{Experience-Replay-500} and $60.0\%/60.0\%$ for uncalibrated point-only \texttt{Naive-Persistence}.
 \end{itemize}
 
 \begin{table*}[t]
 \centering
-\caption{Prequential continual-learning comparison on the real Brazilian ONS Constrained-off plant-level stream (30-min intervals, delayed causal 6-step horizon feedback, 98,080 blind evaluation steps). Mean $\pm$ std across 3 seeds (\texttt{42, 137, 2027}) on the blind 70\% chronological split.}
+\caption{Prequential continual-learning and classical baseline comparison on the real Brazilian ONS Constrained-off plant-level stream (30-min intervals, global chronological cohorts, 6-step delayed causal feedback, 98,080 blind evaluation steps, TDP-scaled CPU-time energy proxy $\eproxy = t_{\text{CPU}} \times 35\,\text{W}$). Mean $\pm$ std across 3 seeds (\texttt{42, 137, 2027}). Active PICP reports empirical $q_{50}/q_{90}$ coverage (\%).}
 \label{tab:h3_baselines}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrrrrrrr}
+\begin{tabular}{lrrrrrrrrrrr}
 \toprule
-Method & Replay & Active MAE & Shock MAE & $L_{q50}$ & $L_{q90}$ & $H_{1..6}$ MAE & BWT (\%) & $U_{\text{avoid}}$ (\%) & $M_1$ & Energy (J) \\
+Method & Replay & Active MAE & Shock MAE & $L_{q50}$ & $L_{q90}$ & PICP ($q_{50}/q_{90}$) & $H_{1..6}$ MAE & $\rrfp$ (\%) & $U_{\text{avoid}}$ (\%) & $M_1$ & $\eproxy$ (J) \\
 \midrule
-Static-Holdout & 0 & $0.2513 \pm 0.0741$ & $0.1811 \pm 0.0744$ & $0.1295 \pm 0.0075$ & $0.0887 \pm 0.0112$ & $0.2725 \pm 0.0173$ & $0.00 \pm 0.00$ & $80.0 \pm 0.0$ & $18596.8 \pm 284.2$ & $491.64 \pm 21.90$ \\
-Periodic-Retrain & 336 & $0.0563 \pm 0.0006$ & $0.0416 \pm 0.0003$ & $0.0363 \pm 0.0002$ & $0.0226 \pm 0.0001$ & $0.0793 \pm 0.0005$ & $7.73 \pm 3.97$ & $99.7 \pm 0.0$ & $11524.5 \pm 35.7$ & $688.33 \pm 54.32$ \\
-Online-Adam & 0 & $0.1299 \pm 0.0011$ & $0.1181 \pm 0.0010$ & $0.0746 \pm 0.0001$ & $0.0363 \pm 0.0001$ & $0.1586 \pm 0.0003$ & $11.51 \pm 0.95$ & $0.0 \pm 0.0$ & $98948.9 \pm 1325.9$ & $949.56 \pm 293.00$ \\
-Online-EWC & 0 & $0.0758 \pm 0.0010$ & $0.0657 \pm 0.0003$ & $0.0623 \pm 0.0007$ & $0.0328 \pm 0.0001$ & $0.1374 \pm 0.0015$ & $10.15 \pm 15.78$ & $0.0 \pm 0.0$ & $91776.5 \pm 711.5$ & $1159.56 \pm 47.79$ \\
-Experience-Replay-500 & 500 & $0.0580 \pm 0.0003$ & $0.0457 \pm 0.0003$ & $0.0423 \pm 0.0001$ & $0.0237 \pm 0.0002$ & $0.0928 \pm 0.0001$ & $4.54 \pm 2.38$ & $0.0 \pm 0.0$ & $81541.1 \pm 132.0$ & $2437.42 \pm 529.99$ \\
-\textbf{F3-Metabolic-Optim} & 0 & $\mathbf{0.0551 \pm 0.0009}$ & $0.0427 \pm 0.0012$ & $\mathbf{0.0345 \pm 0.0001}$ & $\mathbf{0.0217 \pm 0.0002}$ & $\mathbf{0.0753 \pm 0.0004}$ & $\mathbf{2.74 \pm 1.00}$ & $72.2 \pm 0.4$ & $\mathbf{2950.3 \pm 50.2}$ & $558.54 \pm 159.29$ \\
+Naive-Persistence & 0 & $0.0523 \pm 0.0000$ & $0.0399 \pm 0.0000$ & $0.0311 \pm 0.0000$ & $0.0311 \pm 0.0000$ & $60.0/60.0$ & $0.0688 \pm 0.0000$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $0.0 \pm 0.0$ & $274.90 \pm 13.40$ \\
+Seasonal-Persistence-24h & 0 & $0.1718 \pm 0.0000$ & $0.1193 \pm 0.0000$ & $0.0484 \pm 0.0000$ & $0.0484 \pm 0.0000$ & $52.3/52.3$ & $0.0988 \pm 0.0000$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $0.0 \pm 0.0$ & $269.79 \pm 21.93$ \\
+Online-Linear-Ridge & 0 & $0.0861 \pm 0.0017$ & $0.0756 \pm 0.0015$ & $0.0478 \pm 0.0003$ & $0.0286 \pm 0.0001$ & $55.3/88.2$ & $0.1029 \pm 0.0004$ & $18.69 \pm 2.12$ & $0.0 \pm 0.0$ & $5106.6 \pm 11.9$ & $593.36 \pm 96.40$ \\
+Static-Holdout & 0 & $0.0812 \pm 0.0021$ & $0.0561 \pm 0.0019$ & $0.0362 \pm 0.0003$ & $0.0305 \pm 0.0014$ & $40.7/71.2$ & $0.0782 \pm 0.0011$ & $0.00 \pm 0.00$ & $80.0 \pm 0.0$ & $1290.1 \pm 34.5$ & $440.23 \pm 143.73$ \\
+Periodic-Retrain & 336 & $0.0554 \pm 0.0003$ & $0.0422 \pm 0.0003$ & $0.0315 \pm 0.0000$ & $0.0221 \pm 0.0001$ & $54.0/79.3$ & $0.0690 \pm 0.0001$ & $18.29 \pm 3.40$ & $99.7 \pm 0.0$ & $12786.5 \pm 62.2$ & $709.84 \pm 113.64$ \\
+Online-Adam & 0 & $0.0610 \pm 0.0003$ & $0.0508 \pm 0.0004$ & $0.0355 \pm 0.0001$ & $0.0226 \pm 0.0001$ & $54.0/87.1$ & $0.0773 \pm 0.0002$ & $28.25 \pm 0.71$ & $0.0 \pm 0.0$ & $6910.0 \pm 29.8$ & $893.05 \pm 42.62$ \\
+Online-EWC & 0 & $0.0605 \pm 0.0003$ & $0.0504 \pm 0.0006$ & $0.0353 \pm 0.0001$ & $0.0226 \pm 0.0001$ & $54.0/87.1$ & $0.0770 \pm 0.0002$ & $28.10 \pm 5.02$ & $0.0 \pm 0.0$ & $6863.2 \pm 43.7$ & $907.81 \pm 71.72$ \\
+Experience-Replay-500 & 500 & $\mathbf{0.0503 \pm 0.0001}$ & $\mathbf{0.0397 \pm 0.0003}$ & $\mathbf{0.0288 \pm 0.0001}$ & $\mathbf{0.0207 \pm 0.0002}$ & $53.3/86.4$ & $\mathbf{0.0631 \pm 0.0004}$ & $\mathbf{2.08 \pm 0.95}$ & $0.0 \pm 0.0$ & $2956.0 \pm 7.8$ & $1115.99 \pm 77.93$ \\
+\textbf{F3-Metabolic-Optim} & 0 & $0.0788 \pm 0.0036$ & $0.0555 \pm 0.0034$ & $0.0350 \pm 0.0004$ & $0.0279 \pm 0.0006$ & $53.7/75.8$ & $0.0752 \pm 0.0013$ & $8.44 \pm 1.91$ & $81.1 \pm 0.3$ & $\mathbf{199.0 \pm 5.3}$ & $641.12 \pm 19.54$ \\
 \bottomrule
 \end{tabular}}
 \end{table*}
@@ -354,35 +382,37 @@ Experience-Replay-500 & 500 & $0.0580 \pm 0.0003$ & $0.0457 \pm 0.0003$ & $0.042
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig1_pareto_frugality_stability.pdf}
-\caption{Pareto frontier across real Brazilian ONS Constrained-off Plant-Level (filled, 98,080 steps) and State-Level (hollow, 145,397 steps) streams (mean $\pm$ std over 3 seeds). \textbf{(a)} \fthree{} strictly dominates the lower-left frugal Pareto frontier, cutting cumulative plasticity cost $M_1$ by $97.0\%$--$97.7\%$ vs.\ Online-Adam while maintaining the lowest Active MAE and $4.4\times$ lower CPU energy than ER-500. \textbf{(b)} \fthree{} is the sole adaptive zero-replay learner inside the H3 Gate target zone ($\uavoid \ge 50\%$, $\bwt \le 10\%$) across both granularities, whereas Online-Adam, Online-EWC, and Periodic-Retrain suffer severe $58\%$--$78\%$ state-level forgetting spikes.}
+\caption{Frugality, accuracy, and stability trade-offs across real ONS Constrained-off Plant-Level (filled, 98,080 blind steps) and State-Level (hollow, 145,397 blind steps) streams (mean $\pm$ std across 3 seeds). \textbf{(a)} \fthree{} operates at the lowest plasticity cost ($M_1 = 199.0$ Plant, $173.7$ State; $97.1\%$--$97.4\%$ below Online-Adam) and lower $\eproxy$ than ER-500, while trading Active MAE relative to ER-500 and Naive-Persistence. \textbf{(b)} \fthree{} is the sole adaptive zero-replay learner inside the Gates 1 \& 2 zone ($\uavoid \ge 50\%$, $\rrfp \le 10\%$) across both granularities.}
 \label{fig:pareto}
 \end{figure*}
 
-Figure~\ref{fig:pareto} illustrates this Pareto dominance jointly across Plant-Level and State-Level ONS streams. Notice how \texttt{Periodic-Retrain} achieves high step-level skipping ($\uavoid=99.7\%$) only by buffering 336 samples and running 293,328 batched gradient evaluations during periodic bursts---yielding $3.9\times$ higher $M_1$ ($11{,}524.5$) and $23\%$ higher CPU energy ($688.33$\,J) than \fthree{}, while collapsing to $65.19\%$ BWT forgetting at State-Level granularity.
-
-\subsection{Component Ablation Study (Table~\ref{tab:h3_ablations} and Figure~\ref{fig:ablation})}
-To isolate the mechanistic contribution of each bioenergetic primitive, Table~\ref{tab:h3_ablations} and Figure~\ref{fig:ablation} report five controlled ablations on the blind 70\% ONS plant split:
+\subsection{Mechanistic Component Ablation Study (Table~\ref{tab:h3_ablations} and Figure~\ref{fig:ablation})}
+\label{sec:ablations}
+To disentangle every mechanism---including equal-budget gating controls and an explicit Virtual ATP ablation---Table~\ref{tab:h3_ablations} and Figure~\ref{fig:ablation} report eight controlled variants on the blind 70\% ONS plant split:
 \begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{Dual-EMA Homeostatic Gating is Essential for Stability and Frugality:} Removing gating (\texttt{F3-No-Gating}, $\uavoid = 0\%$) marginally lowers instantaneous Active MAE ($0.0508$ vs.\ $0.0551$) because the model overfits every local fluctuation, but causes a \textbf{3.06$\times$ jump in BWT forgetting} ($8.38\%$ vs.\ $2.74\%$), a \textbf{3.29$\times$ surge in $M_1$} ($9{,}708.8$ vs.\ $2{,}950.3$), and nearly double the CPU energy ($1{,}063.85$\,J vs.\ $558.54$\,J).
-  \item \textbf{Scale-Invariant Fisher-EMA Preconditioning Prevents Interference:} Disabling mean-normalized Fisher preconditioning (\texttt{F3-No-Fisher-Precond}) degrades Active MAE ($0.0579$), worsens Shock MAE ($0.0476$), inflates $M_1$ by $78.7\%$ ($5{,}272.3$), and \textbf{nearly triples BWT forgetting} ($7.90\%$ vs.\ $2.74\%$). Without curvature-aware directional routing, gated updates overwrite parameters needed by previously visited regimes.
-  \item \textbf{Naive Global Thresholding Causes Shock Explosion:} Replacing our context-aware Dual-EMA gate with a single global loss threshold (\texttt{F3-Naive-Global-Threshold}) starves updates during active ramps ($\uavoid = 99.1\%$), triggering a \textbf{2.0$\times$ explosion in Active MAE ($0.1107$) and Transition Shock MAE ($0.0857$)}.
-  \item \textbf{Honest Role of Sparse Top-Quantile Anchors (\texttt{F3-No-Anchors}):} Notably, \texttt{F3-No-Anchors} performs very close to full \fthree{} on the ONS plant stream (Active MAE $0.0549$ vs.\ $0.0551$, BWT $2.79 \pm 0.69\%$ vs.\ $2.74 \pm 1.00\%$, $M_1 = 2{,}940.9$ vs.\ $2{,}950.3$). We report this candidly as a meaningful mechanistic finding: on ONS, where calibration selected a gentle anchor weight ($\lambda_{\text{anchor}} = 0.05$), the primary anti-forgetting engine is the synergy of \emph{Dual-EMA homeostatic gating} (preventing 72.2\% of unnecessary weight perturbations) and \emph{scale-invariant Fisher-EMA preconditioning} (protecting high-curvature synapses). Sparse top-quantile anchoring acts as a low-cost secondary stabilizer ($\approx 0.05$ percentage-point mean BWT improvement on ONS) whose impact scales automatically when calibration detects stronger cross-regime interference---as confirmed on the periodic urban mobility stream in Section~\ref{sec:cross_domain}, where calibration selected $\lambda_{\text{anchor}} = 0.45$ and achieved $2.15\%$ BWT versus $74.33\%$ for Online-Adam.
+  \item \textbf{Dual-EMA Surprisal Clearly Outperforms Equal-Budget Random and Periodic Gating:} Matched to the exact same $81.0\%$--$81.1\%$ skip rate, \texttt{F3-Random-Gating} ($0.0920$ Active MAE, $0.0630$ Shock MAE, $L_{q_{90}}=0.0328$) and \texttt{F3-Periodic-Gating} ($0.0928$ Active MAE, $0.0635$ Shock MAE, $L_{q_{90}}=0.0328$) suffer \textbf{$16.8\%$--$17.8\%$ worse Active MAE} ($14.3\%$--$15.1\%$ relative reduction by F3) and $13.5\%$--$14.4\%$ worse Shock MAE than \fthree{}, confirming that homeostatic surprisal selects genuinely informative drift steps rather than merely throttling step count.
+  \item \textbf{Sparse Top-Quantile Anchors Substantially Reduce Forgetting on Leak-Free ONS:} Removing anchors (\texttt{F3-No-Anchors}) raises $\rrfp$ from $8.44 \pm 1.91\%$ to $13.89 \pm 2.01\%$ ($\bwts$ jumps from $3.77\%$ to $10.47\%$)---\textbf{breaching the 10\% Gate 2 limit}. Sparse anchoring thus provides a \textbf{39.2\% relative forgetting reduction} ($-5.45$\,pp) at negligible accuracy cost ($0.0788$ vs.\ $0.0766$ Active MAE).
+  \item \textbf{Honest Finding on Virtual ATP (\texttt{F3-No-ATP}):} Disabling the Virtual ATP budget entirely produces virtually identical metrics across every axis (Active MAE $0.0788$ vs.\ $0.0788$, $\uavoid = 81.0\%$ vs.\ $81.1\%$, $\rrfp = 8.37\%$ vs.\ $8.44\%$, $M_1 = 199.8$ vs.\ $199.0$). Because $\rho_{\text{ATP}} = 0.50$ regenerates faster than the $\sim 19\%$ update rate admitted by Dual-EMA surprisal, the ATP floor rarely binds in this regime; Virtual ATP serves primarily as a burst-rate safety cap rather than the active driver of steady-state sparsity.
+  \item \textbf{Plasticity--Frugality Trade-offs (\texttt{F3-No-Gating} and \texttt{F3-No-Fisher-Precond}):} Disabling gating (\texttt{F3-No-Gating}, $\uavoid=0\%$) lowers Active MAE to $0.0583$ and Shock MAE to $0.0440$ (outperforming calibrated \texttt{Online-Adam} and \texttt{Online-EWC} while holding $\rrfp = 8.09\%$, $3.5\times$ lower than both!) at the cost of $2.13\times$ higher $M_1$ ($423.9$) and $1.61\times$ higher $\eproxy$ ($1{,}033.96$\,J). Disabling Fisher preconditioning (\texttt{F3-No-Fisher-Precond}) similarly lowers Active MAE ($0.0632$) under conservative $\eta=0.003$ while increasing $M_1$ by $32.4\%$ ($263.4$ vs.\ $199.0$) and raising $\bwts$ from $3.77\%$ to $5.80\%$. Replacing Dual-EMA with a single global threshold (\texttt{F3-Naive-Global-Threshold}) starves updates ($\uavoid=97.0\%$), degrading Active MAE to $0.0958$ and $L_{q_{90}}$ to $0.0415$.
 \end{enumerate}
 
 \begin{table*}[t]
 \centering
-\caption{Ablation study of forward-only Dual-EMA homeostatic surprisal gating, scale-invariant mean-normalized Fisher-EMA preconditioning, and sparse top-quantile synaptic anchors in \fthree{} on the blind 70\% ONS plant split (mean $\pm$ std across 3 seeds).}
+\caption{Eight-variant ablation study of \fthree{} on the blind 70\% ONS plant split (mean $\pm$ std across 3 seeds), including Virtual ATP removal (\texttt{F3-No-ATP}) and equal-budget random/periodic gating controls matched to F3's exact per-seed update rate.}
 \label{tab:h3_ablations}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrrrrr}
+\begin{tabular}{lrrrrrrrrr}
 \toprule
-Variant & Active MAE & Shock MAE & $L_{q50}$ & $L_{q90}$ & BWT (\%) & $U_{\text{avoid}}$ (\%) & $M_1$ & Energy (J) \\
+Variant & Active MAE & Shock MAE & $L_{q50}$ & $L_{q90}$ & $\rrfp$ (\%) & $\bwts$ (\%) & $U_{\text{avoid}}$ (\%) & $M_1$ & $\eproxy$ (J) \\
 \midrule
-\textbf{F3-Metabolic-Optim} & $0.0551 \pm 0.0009$ & $0.0427 \pm 0.0012$ & $0.0345 \pm 0.0001$ & $0.0217 \pm 0.0002$ & $2.74 \pm 1.00$ & $72.2 \pm 0.4$ & $2950.3 \pm 50.2$ & $558.54 \pm 159.29$ \\
-F3-No-Gating & $0.0508 \pm 0.0003$ & $0.0392 \pm 0.0005$ & $0.0331 \pm 0.0001$ & $0.0203 \pm 0.0001$ & $8.38 \pm 1.17$ & $0.0 \pm 0.0$ & $9708.8 \pm 31.0$ & $1063.85 \pm 339.42$ \\
-F3-No-Fisher-Precond & $0.0579 \pm 0.0001$ & $0.0476 \pm 0.0005$ & $0.0355 \pm 0.0001$ & $0.0213 \pm 0.0000$ & $7.90 \pm 1.78$ & $71.9 \pm 0.1$ & $5272.3 \pm 36.8$ & $535.94 \pm 95.41$ \\
-F3-No-Anchors & $0.0549 \pm 0.0009$ & $0.0425 \pm 0.0012$ & $0.0344 \pm 0.0001$ & $0.0217 \pm 0.0002$ & $2.79 \pm 0.69$ & $72.0 \pm 0.4$ & $2940.9 \pm 46.8$ & $573.12 \pm 54.79$ \\
-F3-Naive-Global-Threshold & $0.1107 \pm 0.0058$ & $0.0857 \pm 0.0047$ & $0.0494 \pm 0.0022$ & $0.0318 \pm 0.0020$ & $0.25 \pm 0.43$ & $99.1 \pm 0.1$ & $153.9 \pm 18.4$ & $430.76 \pm 20.71$ \\
+\textbf{F3-Metabolic-Optim} & $0.0788 \pm 0.0036$ & $0.0555 \pm 0.0034$ & $0.0350 \pm 0.0004$ & $0.0279 \pm 0.0006$ & $8.44 \pm 1.91$ & $3.77 \pm 1.40$ & $81.1 \pm 0.3$ & $199.0 \pm 5.3$ & $641.12 \pm 19.54$ \\
+F3-No-Gating & $0.0583 \pm 0.0034$ & $0.0440 \pm 0.0024$ & $0.0297 \pm 0.0003$ & $0.0230 \pm 0.0004$ & $8.09 \pm 1.62$ & $4.82 \pm 1.53$ & $0.0 \pm 0.0$ & $423.9 \pm 8.4$ & $1033.96 \pm 28.33$ \\
+F3-No-ATP & $0.0788 \pm 0.0036$ & $0.0555 \pm 0.0034$ & $0.0350 \pm 0.0004$ & $0.0279 \pm 0.0006$ & $8.37 \pm 1.91$ & $3.71 \pm 1.37$ & $81.0 \pm 0.3$ & $199.8 \pm 5.2$ & $647.32 \pm 14.10$ \\
+F3-Random-Gating & $0.0920 \pm 0.0121$ & $0.0630 \pm 0.0081$ & $0.0356 \pm 0.0014$ & $0.0328 \pm 0.0010$ & $4.59 \pm 1.57$ & $-1.45 \pm 2.30$ & $81.0 \pm 0.4$ & $150.2 \pm 4.3$ & $641.85 \pm 12.00$ \\
+F3-Periodic-Gating & $0.0928 \pm 0.0125$ & $0.0635 \pm 0.0082$ & $0.0356 \pm 0.0015$ & $0.0328 \pm 0.0010$ & $4.93 \pm 1.57$ & $0.04 \pm 2.44$ & $81.1 \pm 0.3$ & $158.0 \pm 3.0$ & $663.91 \pm 8.26$ \\
+F3-No-Fisher-Precond & $0.0632 \pm 0.0032$ & $0.0458 \pm 0.0017$ & $0.0336 \pm 0.0002$ & $0.0262 \pm 0.0003$ & $8.19 \pm 1.02$ & $5.80 \pm 1.01$ & $84.4 \pm 0.4$ & $263.4 \pm 6.4$ & $604.48 \pm 17.44$ \\
+F3-No-Anchors & $0.0766 \pm 0.0031$ & $0.0541 \pm 0.0029$ & $0.0348 \pm 0.0004$ & $0.0279 \pm 0.0006$ & $13.89 \pm 2.01$ & $10.47 \pm 2.04$ & $81.2 \pm 0.4$ & $193.8 \pm 5.2$ & $571.67 \pm 4.25$ \\
+F3-Naive-Global-Threshold & $0.0958 \pm 0.0042$ & $0.0663 \pm 0.0037$ & $0.0447 \pm 0.0007$ & $0.0415 \pm 0.0013$ & $0.27 \pm 0.47$ & $-5.31 \pm 1.75$ & $97.0 \pm 0.1$ & $52.2 \pm 0.6$ & $507.86 \pm 6.52$ \\
 \bottomrule
 \end{tabular}}
 \end{table*}
@@ -390,35 +420,39 @@ F3-Naive-Global-Threshold & $0.1107 \pm 0.0058$ & $0.0857 \pm 0.0047$ & $0.0494 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_ablation_decomposition.pdf}
-\caption{Ablation decomposition (Table~\ref{tab:h3_ablations}, 3 seeds). \textbf{(a)} Naive global thresholding triggers a $2.0\times$ Active and Shock MAE explosion. \textbf{(b)} Removing either Dual-EMA homeostatic gating or scale-invariant Fisher-EMA preconditioning nearly triples Backward Transfer Forgetting ($8.38\%$ and $7.90\%$ vs.\ $2.74\%$). \textbf{(c)} Full \fthree{} reduces $M_1$ by $3.3\times$ vs.\ No-Gating and $1.8\times$ vs.\ No-Fisher while preserving $72.2\%$ update avoidance.}
+\caption{Eight-variant mechanistic ablation (Table~\ref{tab:h3_ablations}, 3 seeds). \textbf{(a)} Dual-EMA surprisal outperforms equal-budget Random and Periodic gating by $14.3\%$--$15.1\%$ Active MAE, while \texttt{No ATP} matches Full F3. \textbf{(b)} Removing sparse anchors raises $\rrfp$ from $8.4\%$ to $13.9\%$, breaching the 10\% Gate 2 limit. \textbf{(c)} Plasticity cost $M_1$ and update avoidance $\uavoid$ across variants.}
 \label{fig:ablation}
 \end{figure*}
 
-\subsection{REDATA Economic Dispatch Oracle (Table~\ref{tab:h3_redata_oracle} and Figure~\ref{fig:redata})}
-Under Brazilian Law 15.504/2026 (REDATA), we simulate a 10\,MW co-located flexible data center / BESS controller deciding at every 30-minute slot ($\Delta t = 0.5$\,h, max $5$\,MWh/slot) whether to schedule flexible compute whenever the predicted 3-hour mean curtailment exceeds $12\%$. Captured frustrated energy earns R\$\,180/MWh; uncurtailed grid draw incurs a R\$\,240/MWh false-dispatch penalty.
+\subsection{Illustrative Economic Evaluation of Flexible Compute Dispatch (REDATA Context, Law 15.504/2026)}
+\label{sec:redata}
+Motivated by Brazilian Law 15.504/2026 (REDATA)~\cite{brasil2026redata}, we evaluate an illustrative distributed fleet of \textbf{8 co-located 10\,MW flexible compute facilities} ($8 \times 10\,\text{MW} = 80\,\text{MW}$ aggregate fleet capacity; maximum $5.0$\,MWh per 30-minute slot per complex). At step $t$, entity $e$ commits flexible load for slot $t+1$ whenever its predicted 3-hour mean curtailment exceeds $12\%$. Crucially, retrospective economic accounting uses the \textbf{actual realized physical curtailed power $\text{GNRa}_{e,t+1}$} (MW), strictly conserving physical capacity ($\text{captured}_{e,t} = \min(5.0,\; 0.5 \cdot \text{GNRa}_{e,t+1})$, $\text{penalty}_{e,t} = 5.0 - \text{captured}_{e,t}$). Because Law 15.504/2026 defines a tax regime rather than statutory energy tariffs, all BRL/MWh rates below are \textbf{illustrative scenario parameters}: Baseline (R\$\,180 captured / R\$\,240 penalty per MWh), Conservative (150/300), and Favorable (200/200).
 
-As shown in Table~\ref{tab:h3_redata_oracle} and Figure~\ref{fig:redata}, \fthree{} delivers overwhelming commercial superiority:
+Table~\ref{tab:h3_redata_oracle} and Figure~\ref{fig:redata} report both \textbf{Fleet Aggregate (80\,MW)} and \textbf{Per-Complex Normalized (10\,MW)} outcomes:
 \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item It captures \textbf{171,612.54\,MWh} of frustrated renewable energy while incurring only \textbf{7,247.46\,MWh} of false-dispatch penalties---\textbf{3.9$\times$ fewer penalties} than \texttt{Experience-Replay-500} (28,375.85\,MWh), $2.3\times$ fewer than \texttt{Periodic-Retrain} (16,607.50\,MWh), and $12.1\times$ fewer than \texttt{Online-Adam} (87,422.86\,MWh).
-  \item Its cumulative net economic value reaches \textbf{R\$\,29.15M $\pm$ 0.03M} (\textbf{74.98\%} of the R\$\,38.88M Perfect-Foresight Oracle), generating \textbf{+R\$\,5.76M} more net value than 500-slot Experience Replay (R\$\,23.39M, 60.15\%), \textbf{+R\$\,3.99M} more than Periodic-Retrain (R\$\,25.16M, 64.72\%), and avoiding a catastrophic \textbf{-R\$\,12.17M} net loss suffered by \texttt{Static-Holdout} ($-31.30\%$).
+  \item \textbf{Highest Net Value Among All Learned Controllers:} Despite higher raw Active MAE than ER-500, \fthree{} achieves the highest dispatch value among all learned models---\textbf{R\$\,18.38M $\pm$ 0.62M fleet} (\textbf{R\$\,2.30M $\pm$ 0.08M per 10\,MW complex}, \textbf{57.32 $\pm$ 1.92\%} of the R\$\,32.07M Perfect-Foresight Oracle; 256-day block-bootstrap 95\% CI $[\text{R\$\,16.69M},\,\text{R\$\,19.99M}]$)---outperforming \texttt{Experience-Replay-500} (R\$\,17.12M, $53.40\%$), \texttt{Online-EWC} (R\$\,14.78M, $46.08\%$), \texttt{Online-Adam} (R\$\,14.72M, $45.90\%$), and \texttt{Periodic-Retrain} (R\$\,14.56M, $45.41\%$). This occurs because \fthree{} avoids aggressive over-dispatching during noisy unconstrained intervals, keeping false-dispatch penalties to $6{,}364$\,MWh ($2.88\times$ lower than \texttt{Online-Adam}'s $18{,}309$\,MWh) while capturing $110{,}621$\,MWh.
+  \item \textbf{Parity with Naive-Persistence and Tariff Sensitivity:} Notably, \texttt{Naive-Persistence} achieves R\$\,18.43M ($57.47\%$, CI $[\text{R\$\,16.78M},\,\text{R\$\,20.04M}]$), statistically indistinguishable from \fthree{} on this binary 1-step-ahead threshold rule due to strong 30-minute autocorrelation in curtailment states. Across the 3-scenario tariff sensitivity sweep, \fthree{} maintains its lead over all learned baselines: \textbf{Conservative (150/300)} R\$\,14.68M fleet / R\$\,1.84M per complex ($55.11\%$ vs.\ ER-500 $51.01\%$, Adam $39.17\%$); \textbf{Baseline (180/240)} R\$\,18.38M / R\$\,2.30M ($57.32\%$ vs.\ ER-500 $53.40\%$); \textbf{Favorable (200/200)} R\$\,20.85M / R\$\,2.61M ($58.39\%$ vs.\ ER-500 $54.54\%$).
 \end{itemize}
 
 \begin{table*}[t]
 \centering
-\caption{REDATA economic dispatch simulation for a co-located 10\,MW flexible data center / BESS under Brazilian Law 15.504/2026 (R\$\,180/MWh captured vs.\ R\$\,240/MWh false-dispatch penalty) over the 98,080 blind ONS plant slots. Mean $\pm$ std across 3 seeds.}
+\caption{Illustrative economic evaluation of flexible compute dispatch (REDATA context, Law 15.504/2026) for 8 co-located 10\,MW complexes (80\,MW fleet aggregate; illustrative baseline rates R\$\,180/MWh captured vs.\ R\$\,240/MWh penalty; retrospective realized $\text{GNRa}_{t+1}$ accounting) over 98,080 blind ONS plant slots (mean $\pm$ std across 3 seeds).}
 \label{tab:h3_redata_oracle}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Controller & Dispatched Slots & Captured (MWh) & Penalty (MWh) & Net Value (BRL) & Oracle Eff.\ (\%) \\
+Controller & Dispatched Slots & Captured (MWh) & Penalty (MWh) & Fleet Net (BRL) & Per-Complex 10\,MW (BRL) & Oracle Eff.\ (\%) \\
 \midrule
-\textit{Perfect-Foresight-Oracle} & 43,664 & 217,319.36 & 1,000.64 & 38,877,330.65 & 100.00 \\
-Static-Holdout & $56437 \pm 6559$ & $132277.04 \pm 28605.55$ & $149909.62 \pm 4390.59$ & $-12168442.12 \pm 4163683.68$ & $-31.30 \pm 10.71$ \\
-Periodic-Retrain & $35706 \pm 282$ & $161924.16 \pm 730.84$ & $16607.50 \pm 718.30$ & $25160548.76 \pm 81256.06$ & $64.72 \pm 0.21$ \\
-Online-Adam & $50091 \pm 327$ & $163033.80 \pm 919.04$ & $87422.86 \pm 754.94$ & $8364597.62 \pm 77266.68$ & $21.51 \pm 0.20$ \\
-Online-EWC & $45897 \pm 316$ & $160889.85 \pm 1242.86$ & $68596.82 \pm 836.71$ & $12496937.20 \pm 282088.93$ & $32.14 \pm 0.73$ \\
-Experience-Replay-500 & $39227 \pm 162$ & $167757.49 \pm 560.84$ & $28375.85 \pm 335.55$ & $23386144.81 \pm 81762.46$ & $60.15 \pm 0.21$ \\
-\textbf{F3-Metabolic-Optim} & $35772 \pm 41$ & $\mathbf{171612.54 \pm 192.04}$ & $\mathbf{7247.46 \pm 15.04}$ & $\mathbf{29150866.26 \pm 31922.84}$ & $\mathbf{74.98 \pm 0.08}$ \\
+\textit{Perfect-Foresight-Oracle} & 36,112 & 179,535.49 & 1,024.51 & 32,070,506.22 & 4,008,813.28 & 100.00 \\
+Naive-Persistence & $23215 \pm 0$ & $110210.79 \pm 0.00$ & $5864.21 \pm 0.00$ & $18430533.48 \pm 0.00$ & $2303816.69 \pm 0.00$ & $57.47 \pm 0.00$ \\
+Seasonal-Persistence-24h & $23202 \pm 0$ & $93070.03 \pm 0.00$ & $22939.97 \pm 0.00$ & $11247011.34 \pm 0.00$ & $1405876.42 \pm 0.00$ & $35.07 \pm 0.00$ \\
+Online-Linear-Ridge & $33018 \pm 83$ & $110310.71 \pm 65.97$ & $54780.95 \pm 379.94$ & $6708500.58 \pm 86643.28$ & $838562.57 \pm 10830.41$ & $20.92 \pm 0.27$ \\
+Static-Holdout & $15393 \pm 583$ & $72012.53 \pm 2651.30$ & $4954.14 \pm 579.05$ & $11773262.04 \pm 445683.44$ & $1471657.76 \pm 55710.43$ & $36.71 \pm 1.39$ \\
+Periodic-Retrain & $24749 \pm 85$ & $105388.07 \pm 135.29$ & $18355.26 \pm 461.22$ & $14564590.66 \pm 122785.31$ & $1820573.83 \pm 15348.16$ & $45.41 \pm 0.38$ \\
+Online-Adam & $24902 \pm 222$ & $106201.48 \pm 320.52$ & $18308.52 \pm 836.76$ & $14722220.34 \pm 158674.55$ & $1840277.54 \pm 19834.32$ & $45.90 \pm 0.50$ \\
+Online-EWC & $24872 \pm 224$ & $106250.90 \pm 549.11$ & $18110.76 \pm 751.91$ & $14778578.70 \pm 159963.34$ & $1847322.34 \pm 19995.42$ & $46.08 \pm 0.50$ \\
+Experience-Replay-500 & $22195 \pm 166$ & $104187.73 \pm 543.08$ & $6788.94 \pm 314.87$ & $17124444.29 \pm 50275.72$ & $2140555.54 \pm 6284.47$ & $53.40 \pm 0.15$ \\
+\textbf{F3-Metabolic-Optim} & $23397 \pm 1098$ & $\mathbf{110620.79 \pm 4518.28}$ & $6364.21 \pm 1168.98$ & $\mathbf{18384332.92 \pm 615918.96}$ & $\mathbf{2298041.62 \pm 76989.87}$ & $\mathbf{57.32 \pm 1.92}$ \\
 \bottomrule
 \end{tabular}}
 \end{table*}
@@ -426,61 +460,67 @@ Experience-Replay-500 & $39227 \pm 162$ & $167757.49 \pm 560.84$ & $28375.85 \pm
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig3_redata_economic_oracle.pdf}
-\caption{REDATA Economic Dispatch Oracle (10\,MW flexible load, Law 15.504/2026). \textbf{(a)} \fthree{} reaches R\$\,29.15M net value (75.0\% of the R\$\,38.88M Perfect-Foresight Oracle), outperforming ER-500 by +R\$\,5.76M and rescuing +R\$\,41.32M relative to Static-Holdout. \textbf{(b)} Decomposition into captured frustrated energy vs.\ false-dispatch penalties explains why \fthree{} wins: highest captured volume (171.6\,GWh) paired with the lowest penalty volume (7.2\,GWh, $3.9\times$ below ER-500).}
+\caption{Illustrative REDATA flexible compute dispatch evaluation ($8 \times 10\,\text{MW} = 80\,\text{MW}$ fleet; right axis shows 10\,MW per-complex average; retrospective realized $\text{GNRa}_{t+1}$). \textbf{(a)} \fthree{} achieves the highest net value among all learned controllers (R\$\,18.38M fleet / R\$\,2.30M per complex, 57.3\% of oracle), matching Naive-Persistence (57.5\%) and exceeding ER-500 (53.4\%). \textbf{(b)} Captured energy vs.\ false-dispatch penalties (6.4\,GWh for F3, $2.9\times$ lower than Online-Adam/EWC).}
 \label{fig:redata}
 \end{figure*}
 
-\subsection{Spatial Granularity (Table~\ref{tab:h3_plant_vs_state}), Multi-Horizon Decay, and Urban Mobility Generalization (Table~\ref{tab:h3_mobility_generalization} and Figure~\ref{fig:horizon_cross})}
+\subsection{Spatial Granularity (Table~\ref{tab:h3_plant_vs_state}), Multi-Horizon Decay, and Synthetic Urban Mobility Stress Test (Table~\ref{tab:h3_mobility_generalization} and Figure~\ref{fig:horizon_cross})}
 \label{sec:cross_domain}
 
-\paragraph{Plant-Level vs.\ State-Level ONS Generalization.}
-Table~\ref{tab:h3_plant_vs_state} evaluates spatial scaling from micro plant complexes (98,080 blind steps) to macro 13-state aggregates (145,397 blind steps). On the State-Level stream, baseline stability collapses dramatically: \texttt{Online-EWC} suffers $78.07\%$ BWT forgetting, \texttt{Periodic-Retrain} suffers $65.19 \pm 40.22\%$, and \texttt{Online-Adam} suffers $58.18\%$. In sharp contrast, \fthree{} preserves all three Hypothesis H3 gates (\textbf{GO}) with $\text{State MAE} = 0.0371 \pm 0.0010$ (beating ER-500's $0.0409$), $\bwt = 4.15 \pm 0.88\%$, $\uavoid = 78.8 \pm 0.5\%$ ($97.72\%$ $M_1$ reduction vs.\ Online-Adam), and top REDATA Oracle efficiency ($59.87\%$, R\$\,29.03M vs.\ ER-500's $47.78\%$).
+\paragraph{Plant-Level vs.\ State-Level Real ONS Generalization.}
+Table~\ref{tab:h3_plant_vs_state} compares micro plant complexes (98,080 blind steps) against macro 13-state aggregates (145,397 blind steps). On State-Level ONS, \fthree{} again passes Gate 1 ($\uavoid = 81.9 \pm 0.3\%$, $M_1$ reduced $97.38\%$ vs.\ Adam) and Gate 2 ($\rrfp = 9.94 \pm 3.35\%$, lower than \texttt{Online-Adam} $26.22\%$, \texttt{Online-EWC} $15.97\%$, and even \texttt{Experience-Replay-500} $12.85\%$), achieves the highest illustrative REDATA efficiency among learned models ($55.94 \pm 0.87\%$ vs.\ ER-500 $53.65\%$), and reduces Active MAE by $45.7\%$ relative to \texttt{Static-Holdout} ($0.0551$ vs.\ $0.1014$), while again not meeting Gate 3's $\le 2\%$ parity threshold against \texttt{Experience-Replay-500} ($0.0347$; overall gate: \texttt{NO-GO}).
 
 \begin{table*}[t]
 \centering
-\caption{Spatial generalization comparing Plant-Level (Top-8 complexes, 98,080 blind steps) and State-Level (13 subsystem-state aggregates, 145,397 blind steps) on real ONS Constrained-off streams (mean $\pm$ std, 3 seeds).}
+\caption{Cross-granularity comparison between Plant-Level (Top-8 complexes, 98,080 blind steps) and State-Level (13 subsystem-state aggregates, 145,397 blind steps) on real ONS Constrained-off streams (mean $\pm$ std across 3 seeds).}
 \label{tab:h3_plant_vs_state}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrrr}
 \toprule
-Method & Plant MAE & State MAE & Plant BWT (\%) & State BWT (\%) & Plant $U_{\text{avoid}}$ & State $U_{\text{avoid}}$ & Plant Eff.\ (\%) & State Eff.\ (\%) \\
+Method & Plant MAE & State MAE & Plant $\rrfp$ (\%) & State $\rrfp$ (\%) & Plant $U_{\text{avoid}}$ & State $U_{\text{avoid}}$ & Plant Eff.\ (\%) & State Eff.\ (\%) \\
 \midrule
-Static-Holdout & $0.2513 \pm 0.0741$ & $0.2124 \pm 0.0206$ & $0.00 \pm 0.00$ & $1.32 \pm 1.36$ & $80.0 \pm 0.0$ & $80.0 \pm 0.0$ & $-31.30 \pm 10.71$ & $-6.03 \pm 10.78$ \\
-Periodic-Retrain & $0.0563 \pm 0.0006$ & $0.0367 \pm 0.0001$ & $7.73 \pm 3.97$ & $65.19 \pm 40.22$ & $99.7 \pm 0.0$ & $99.7 \pm 0.0$ & $64.72 \pm 0.21$ & $51.35 \pm 0.45$ \\
-Online-Adam & $0.1299 \pm 0.0011$ & $0.1412 \pm 0.0009$ & $11.51 \pm 0.95$ & $58.18 \pm 3.96$ & $0.0 \pm 0.0$ & $0.0 \pm 0.0$ & $21.51 \pm 0.20$ & $2.51 \pm 0.25$ \\
-Online-EWC & $0.0758 \pm 0.0010$ & $0.0689 \pm 0.0015$ & $10.15 \pm 15.78$ & $78.07 \pm 5.78$ & $0.0 \pm 0.0$ & $0.0 \pm 0.0$ & $32.14 \pm 0.73$ & $16.50 \pm 2.41$ \\
-Experience-Replay-500 & $0.0580 \pm 0.0003$ & $0.0409 \pm 0.0004$ & $4.54 \pm 2.38$ & $1.12 \pm 1.94$ & $0.0 \pm 0.0$ & $0.0 \pm 0.0$ & $60.15 \pm 0.21$ & $47.78 \pm 0.17$ \\
-\textbf{F3-Metabolic-Optim} & $\mathbf{0.0551 \pm 0.0009}$ & $0.0371 \pm 0.0010$ & $\mathbf{2.74 \pm 1.00}$ & $4.15 \pm 0.88$ & $72.2 \pm 0.4$ & $78.8 \pm 0.5$ & $\mathbf{74.98 \pm 0.08}$ & $\mathbf{59.87 \pm 0.23}$ \\
+Naive-Persistence & $0.0523 \pm 0.0000$ & $0.0395 \pm 0.0000$ & $0.00 \pm 0.00$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $100.0 \pm 0.0$ & $57.47 \pm 0.00$ & $56.70 \pm 0.00$ \\
+Seasonal-Persistence-24h & $0.1718 \pm 0.0000$ & $0.1381 \pm 0.0000$ & $0.00 \pm 0.00$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $100.0 \pm 0.0$ & $35.07 \pm 0.00$ & $45.30 \pm 0.00$ \\
+Online-Linear-Ridge & $0.0861 \pm 0.0017$ & $0.0932 \pm 0.0031$ & $18.69 \pm 2.12$ & $13.31 \pm 2.73$ & $0.0 \pm 0.0$ & $0.0 \pm 0.0$ & $20.92 \pm 0.27$ & $32.27 \pm 0.28$ \\
+Static-Holdout & $0.0812 \pm 0.0021$ & $0.1014 \pm 0.0251$ & $0.00 \pm 0.00$ & $0.00 \pm 0.00$ & $80.0 \pm 0.0$ & $80.0 \pm 0.0$ & $36.71 \pm 1.39$ & $36.54 \pm 2.52$ \\
+Periodic-Retrain & $0.0554 \pm 0.0003$ & $0.0421 \pm 0.0006$ & $18.29 \pm 3.40$ & $1.82 \pm 0.81$ & $99.7 \pm 0.0$ & $99.7 \pm 0.0$ & $45.41 \pm 0.38$ & $47.68 \pm 0.19$ \\
+Online-Adam & $0.0610 \pm 0.0003$ & $0.0547 \pm 0.0016$ & $28.25 \pm 0.71$ & $26.22 \pm 0.80$ & $0.0 \pm 0.0$ & $0.0 \pm 0.0$ & $45.90 \pm 0.50$ & $47.02 \pm 0.31$ \\
+Online-EWC & $0.0605 \pm 0.0003$ & $0.0481 \pm 0.0002$ & $28.10 \pm 5.02$ & $15.97 \pm 1.12$ & $0.0 \pm 0.0$ & $0.0 \pm 0.0$ & $46.08 \pm 0.50$ & $18.72 \pm 0.54$ \\
+Experience-Replay-500 & $\mathbf{0.0503 \pm 0.0001}$ & $\mathbf{0.0347 \pm 0.0004}$ & $\mathbf{2.08 \pm 0.95}$ & $12.85 \pm 2.63$ & $0.0 \pm 0.0$ & $0.0 \pm 0.0$ & $53.40 \pm 0.15$ & $53.65 \pm 1.31$ \\
+\textbf{F3-Metabolic-Optim} & $0.0788 \pm 0.0036$ & $0.0551 \pm 0.0081$ & $8.44 \pm 1.91$ & $9.94 \pm 3.35$ & $81.1 \pm 0.3$ & $81.9 \pm 0.3$ & $\mathbf{57.32 \pm 1.92}$ & $\mathbf{55.94 \pm 0.87}$ \\
 \bottomrule
 \end{tabular}}
 \end{table*}
 
 \paragraph{Multi-Horizon Lead-Time Degradation.}
-Figure~\ref{fig:horizon_cross}(a) traces forecast MAE across all six delayed-feedback horizons from $t+1$ (30\,min) to $t+6$ (180\,min) on real ONS complexes. \fthree{} maintains the lowest error at every single lead time, degrading smoothly from $0.0480 \pm 0.0009$ at 30\,min to $0.0976 \pm 0.0003$ at 180\,min, consistently outperforming \texttt{Experience-Replay-500} ($0.0600 \to 0.1171$) and \texttt{Online-EWC} ($0.1143 \to 0.1543$).
+Figure~\ref{fig:horizon_cross}(a) and Appendix Table~\ref{tab:app_horizons} track MAE from $t+1$ (30\,min) to $t+6$ (180\,min) on real ONS complexes. \fthree{} degrades smoothly from $0.0534 \pm 0.0014$ at 30\,min to $0.0940 \pm 0.0040$ at 180\,min, tracking slightly below \texttt{Online-Adam} ($0.0532 \to 0.0946$) and \texttt{Online-EWC} ($0.0532 \to 0.0942$) and matching \texttt{Naive-Persistence} ($0.0948$) at 180\,min, while trailing \texttt{Experience-Replay-500} ($0.0394 \to 0.0813$) and \texttt{Periodic-Retrain} ($0.0449 \to 0.0854$).
 
-\paragraph{Cross-Domain Generalization on S\~{a}o Paulo Urban Mobility (Table~\ref{tab:h3_mobility_generalization}).}
-Applying the exact unmodified 3,632-parameter architecture to 8 S\~{a}o Paulo bus corridors (32,256 blind eval steps, calibration-frozen $\eta=0.003$, $\tau_{\text{gate}}=0.85$, $\lambda_{\text{anchor}}=0.45$, peak RSS 179.10\,MB) confirms strong cross-domain transfer:
+\paragraph{Supplementary Synthetic Urban Mobility Stress Test (Table~\ref{tab:h3_mobility_generalization}).}
+Training the unmodified 3,632-parameter architecture from scratch on the 8-corridor synthetic SPTrans/CET-SP stress test (32,256 blind eval steps, frozen $\eta=0.012$, $\tau_{\text{gate}}=1.15$, $\lambda_{\text{anchor}}=0.05$, peak RSS $171.69$\,MB) reproduces the same qualitative pattern:
 \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \fthree{} outperforms \emph{every zero-replay and periodic baseline across every predictive and stability metric}: Active MAE $0.0546$ vs.\ Online-EWC ($0.0573$), Periodic-Retrain ($0.0716$), Online-Adam ($0.0754$), and Static-Holdout ($0.2494$, a \textbf{78.1\% error reduction}), with matching gains in Shock MAE ($0.0728$), $L_{q_{50}}$ ($0.0366$), $L_{q_{90}}$ ($0.0250$), and $H_{1..6}$ MAE ($0.0804$).
-  \item It achieves \textbf{2.15 $\pm$ 3.73\% BWT forgetting}---\textbf{34.6$\times$ lower} than Online-Adam ($74.33\%$), \textbf{24.8$\times$ lower} than Online-EWC ($53.26\%$), and \textbf{4.6$\times$ lower} than even \texttt{Experience-Replay-500} ($9.85 \pm 10.28\%$)---while avoiding $\uavoid = 75.9 \pm 0.9\%$ of gradient updates and cutting $M_1$ by \textbf{96.97\%} ($636.9$ vs.\ $21{,}012.8$) at \textbf{4.35$\times$ lower CPU energy} than ER-500 ($102.08$\,J vs.\ $444.24$\,J).
-  \item \emph{Honest Comparison with 500-Slot Replay:} On this smoother, strongly diurnal 15-minute corridor stream, \texttt{Experience-Replay-500} leverages 500 stored samples (100 per regime) and $5\times$ more gradient evaluations per step to reach a slightly lower raw Active MAE ($0.0482$ vs.\ $0.0546$, a $0.0064$ absolute margin), so the strict $\le 2\%$ ER-500 parity gate is not met on mobility even though Gate 1 (Frugality) and Gate 2 (Zero-Replay Stability) pass by wide margins. This illustrates an intuitive boundary condition: when dense historical replay buffers and $4.4\times$ higher edge energy are affordable on tightly periodic diurnal streams, replay can shave a half-percentage point of raw MAE; whenever memory, privacy, or energy prohibit replay buffers, \fthree{} delivers markedly superior stability and accuracy over every replay-free alternative.
+  \item \textbf{Frugality and Stability (Gates 1 \& 2 PASS):} \fthree{} avoids $\uavoid = 86.4 \pm 0.5\%$ of updates, reduces $M_1$ to $199.2 \pm 2.1$ ($83.1\%$ below \texttt{Online-Adam}, $90.4\%$ below \texttt{Online-EWC}) at $1.93\times$ lower $\eproxy$ than ER-500 ($234.06$\,J vs.\ $451.90$\,J), and holds forgetting to \textbf{$\rrfp = 5.10 \pm 0.91\%$} ($\bwts = 0.51\%$)---$7.0\times$ lower than \texttt{Online-Adam} ($35.76\%$), $10.3\times$ lower than \texttt{Online-EWC} ($52.71\%$), and $2.2\times$ lower than \texttt{Experience-Replay-500} ($11.32\%$).
+  \item \textbf{Shock Resilience vs.\ Raw Active MAE (Gate 3 FAIL):} \fthree{} beats \texttt{Online-Adam} ($0.0963$), \texttt{Online-EWC} ($0.0887$), \texttt{Static-Holdout} ($0.1357$, $-45.3\%$), and \texttt{Online-Linear-Ridge} ($0.1965$) on \textbf{Transition Shock MAE} ($0.0742 \pm 0.0022$), coming within $5.2\%$ of \texttt{Experience-Replay-500} ($0.0705$). On overall Active MAE ($0.0844$), however, it trails \texttt{Experience-Replay-500} ($0.0452$) and \texttt{Naive-Persistence} ($0.0462$). Including \texttt{F3-No-Anchors} on this stress test yields $\rrfp = 5.27 \pm 1.13\%$ vs.\ $5.10 \pm 0.91\%$, consistent with the small calibration-selected $\lambda_{\text{anchor}} = 0.05$.
 \end{itemize}
 
 \begin{table*}[t]
 \centering
-\caption{Cross-domain generalization on S\~{a}o Paulo urban bus corridor telemetry (8 SPTrans/CET-SP calibrated corridors, 15-min intervals, 60 days, 6-step delayed causal feedback; provenance: \texttt{cet\_sptrans\_calibrated\_corridor\_twin}). Mean $\pm$ std across 3 seeds (\texttt{42, 137, 2027}) on the blind 70\% split (32,256 steps) using the exact unmodified 3,632-parameter architecture (179.10\,MB peak RSS).}
+\caption{Supplementary synthetic urban mobility stress test parameterized by S\~{a}o Paulo (SPTrans/CET-SP) bus-corridor operational characteristics (8 synthetic corridors, 15-min intervals, 60 days, 6-step delayed causal feedback; provenance: \texttt{cet\_sptrans\_calibrated\_corridor\_twin}, NOT live empirical telemetry). Mean $\pm$ std across 3 seeds (\texttt{42, 137, 2027}) on the blind 70\% chronological split (32,256 steps) via architectural reuse from scratch of the 3,632-parameter model (171.69\,MB peak RSS), including \texttt{F3-No-Anchors}.}
 \label{tab:h3_mobility_generalization}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrrrrr}
 \toprule
-Method & Replay & Active MAE & Shock MAE & $L_{q50}$ & $L_{q90}$ & $H_{1..6}$ MAE & BWT (\%) & $U_{\text{avoid}}$ (\%) & $M_1$ & Energy (J) \\
+Method & Replay & Active MAE & Shock MAE & $L_{q50}$ & $L_{q90}$ & $H_{1..6}$ MAE & $\rrfp$ (\%) & $U_{\text{avoid}}$ (\%) & $M_1$ & $\eproxy$ (J) \\
 \midrule
-Static-Holdout & 0 & $0.2494 \pm 0.0076$ & $0.3326 \pm 0.0089$ & $0.0648 \pm 0.0017$ & $0.0437 \pm 0.0048$ & $0.1223 \pm 0.0028$ & $23.70 \pm 11.05$ & $80.0 \pm 0.0$ & $3986.0 \pm 58.0$ & $77.84 \pm 0.84$ \\
-Periodic-Retrain & 336 & $0.0716 \pm 0.0033$ & $0.0799 \pm 0.0002$ & $0.0407 \pm 0.0006$ & $0.0266 \pm 0.0006$ & $0.0885 \pm 0.0015$ & $17.04 \pm 3.95$ & $99.7 \pm 0.0$ & $3934.2 \pm 59.0$ & $111.74 \pm 2.70$ \\
-Online-Adam & 0 & $0.0754 \pm 0.0012$ & $0.0969 \pm 0.0022$ & $0.0486 \pm 0.0005$ & $0.0328 \pm 0.0005$ & $0.1059 \pm 0.0011$ & $74.33 \pm 36.63$ & $0.0 \pm 0.0$ & $21012.8 \pm 125.3$ & $175.55 \pm 0.55$ \\
-Online-EWC & 0 & $0.0573 \pm 0.0013$ & $0.0738 \pm 0.0025$ & $0.0420 \pm 0.0002$ & $0.0287 \pm 0.0001$ & $0.0925 \pm 0.0004$ & $53.26 \pm 22.45$ & $0.0 \pm 0.0$ & $19831.3 \pm 79.0$ & $191.41 \pm 1.97$ \\
-Experience-Replay-500 & 500 & $\mathbf{0.0482 \pm 0.0001}$ & $\mathbf{0.0654 \pm 0.0012}$ & $\mathbf{0.0335 \pm 0.0003}$ & $\mathbf{0.0208 \pm 0.0001}$ & $\mathbf{0.0734 \pm 0.0006}$ & $9.85 \pm 10.28$ & $0.0 \pm 0.0$ & $21291.8 \pm 78.8$ & $444.24 \pm 0.63$ \\
-\textbf{F3-Metabolic-Optim} & 0 & $0.0546 \pm 0.0057$ & $0.0728 \pm 0.0019$ & $0.0366 \pm 0.0006$ & $0.0250 \pm 0.0006$ & $0.0804 \pm 0.0009$ & $\mathbf{2.15 \pm 3.73}$ & $75.9 \pm 0.9$ & $\mathbf{636.9 \pm 16.3}$ & $102.08 \pm 2.07$ \\
+Naive-Persistence & 0 & $0.0462 \pm 0.0000$ & $\mathbf{0.0702 \pm 0.0000}$ & $0.0386 \pm 0.0000$ & $0.0386 \pm 0.0000$ & $0.0861 \pm 0.0000$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $0.0 \pm 0.0$ & $100.81 \pm 3.88$ \\
+Seasonal-Persistence-24h & 0 & $0.2924 \pm 0.0000$ & $0.2235 \pm 0.0000$ & $0.0903 \pm 0.0000$ & $0.0907 \pm 0.0000$ & $0.1812 \pm 0.0000$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $0.0 \pm 0.0$ & $100.81 \pm 5.17$ \\
+Online-Linear-Ridge & 0 & $0.1723 \pm 0.0178$ & $0.1965 \pm 0.0149$ & $0.0745 \pm 0.0006$ & $0.0393 \pm 0.0001$ & $0.1562 \pm 0.0013$ & $23.48 \pm 3.14$ & $0.0 \pm 0.0$ & $1775.6 \pm 5.6$ & $227.32 \pm 7.12$ \\
+Static-Holdout & 0 & $0.1573 \pm 0.0055$ & $0.1357 \pm 0.0037$ & $0.0462 \pm 0.0017$ & $0.0304 \pm 0.0010$ & $0.0959 \pm 0.0040$ & $0.00 \pm 0.00$ & $80.0 \pm 0.0$ & $505.6 \pm 5.7$ & $202.89 \pm 6.63$ \\
+Periodic-Retrain & 336 & $0.0584 \pm 0.0022$ & $0.0707 \pm 0.0008$ & $0.0349 \pm 0.0003$ & $0.0242 \pm 0.0001$ & $0.0763 \pm 0.0005$ & $16.34 \pm 1.44$ & $99.7 \pm 0.0$ & $1418.7 \pm 6.5$ & $297.32 \pm 4.93$ \\
+Online-Adam & 0 & $0.0759 \pm 0.0105$ & $0.0963 \pm 0.0063$ & $0.0372 \pm 0.0008$ & $0.0243 \pm 0.0001$ & $0.0797 \pm 0.0012$ & $35.76 \pm 4.50$ & $0.0 \pm 0.0$ & $1177.8 \pm 11.1$ & $366.95 \pm 4.67$ \\
+Online-EWC & 0 & $0.0633 \pm 0.0041$ & $0.0887 \pm 0.0026$ & $0.0394 \pm 0.0003$ & $0.0260 \pm 0.0001$ & $0.0860 \pm 0.0005$ & $52.71 \pm 2.45$ & $0.0 \pm 0.0$ & $2081.1 \pm 17.7$ & $358.57 \pm 8.86$ \\
+Experience-Replay-500 & 500 & $\mathbf{0.0452 \pm 0.0009}$ & $0.0705 \pm 0.0005$ & $\mathbf{0.0343 \pm 0.0004}$ & $\mathbf{0.0224 \pm 0.0003}$ & $\mathbf{0.0754 \pm 0.0010}$ & $11.32 \pm 2.38$ & $0.0 \pm 0.0$ & $1917.2 \pm 8.2$ & $451.90 \pm 7.47$ \\
+\textbf{F3-Metabolic-Optim} & 0 & $0.0844 \pm 0.0174$ & $0.0742 \pm 0.0022$ & $0.0410 \pm 0.0015$ & $0.0299 \pm 0.0017$ & $0.0879 \pm 0.0016$ & $\mathbf{5.10 \pm 0.91}$ & $86.4 \pm 0.5$ & $199.2 \pm 2.1$ & $234.06 \pm 19.57$ \\
+F3-No-Anchors & 0 & $0.0839 \pm 0.0167$ & $0.0741 \pm 0.0020$ & $0.0410 \pm 0.0015$ & $0.0298 \pm 0.0017$ & $0.0879 \pm 0.0015$ & $5.27 \pm 1.13$ & $86.4 \pm 0.5$ & $\mathbf{198.6 \pm 1.8}$ & $215.10 \pm 5.85$ \\
 \bottomrule
 \end{tabular}}
 \end{table*}
@@ -488,7 +528,7 @@ Experience-Replay-500 & 500 & $\mathbf{0.0482 \pm 0.0001}$ & $\mathbf{0.0654 \pm
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig4_multi_horizon_and_cross_domain.pdf}
-\caption{\textbf{(a)} Multi-horizon curtailment MAE from $t+1$ (30\,min) to $t+6$ (180\,min) on real ONS complexes with 3-seed error bands; \fthree{} achieves the lowest error at every lead time. \textbf{(b)} Cross-domain generalization comparing ONS Plant-Level, ONS State-Level, and S\~{a}o Paulo SPTrans Urban Mobility (Table~\ref{tab:h3_mobility_generalization}) using the exact unmodified 3,632-parameter architecture.}
+\caption{\textbf{(a)} Multi-horizon curtailment MAE from $t+1$ (30\,min) to $t+6$ (180\,min) on real ONS complexes with 3-seed error bands. \textbf{(b)} Cross-granularity comparison on real ONS (Plant and State) alongside the supplementary synthetic SPTrans/CET-SP corridor stress test (architectural reuse trained from scratch).}
 \label{fig:horizon_cross}
 \end{figure*}
 
@@ -498,12 +538,14 @@ Experience-Replay-500 & 500 & $\mathbf{0.0482 \pm 0.0001}$ & $\mathbf{0.0654 \pm
 \section{Threats to Validity and Scope Limitations}
 \label{sec:threats}
 
-To uphold strict scientific transparency, we explicitly delineate three boundaries on the interpretation of our results:
+To maintain full methodological rigor, we explicitly highlight five scope boundaries:
 
 \begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{Calibration vs.\ Blind Evaluation Splits and Unobserved Regimes:} All \fthree{} hyperparameters, initial Welford scalers, and target scales were frozen strictly on the initial chronological 30\% split without accessing the subsequent 70\% blind evaluation period. While this eliminates temporal data leakage, the 2025--2026 real ONS corpus contained zero occurrences of the rare \texttt{PAR} (partial/other) curtailment code, so BWT stability is empirically verified across the five observed physical regimes (\texttt{UNCONSTRAINED, REL\_LOC, REL\_SIS, CNF, ENE}). Multi-year evaluation across El Ni\~{n}o / La Ni\~{n}a hydro-wind cycles remains important future work.
-  \item \textbf{Plasticity Proxy ($M_1$) vs.\ TDP-Calibrated CPU Joules vs.\ Hardware Wattmeters:} We deliberately separate algorithmic plasticity ($M_1 = \sum_t \norm{\Delta\theta_t}_1$, which measures weight churn independent of hardware) from physical energy estimates. On our Windows 11 evaluation host (Intel Core i7-11370H), Linux \texttt{sysfs} Intel RAPL counters are unavailable, so Joules are computed deterministically from single-thread CPU process time multiplied by rated TDP ($35.0$\,W), with validation-probe timing subtracted. While relative energy ratios across learners (e.g., $4.36\times$ reduction vs.\ ER-500) accurately reflect single-core compute work, absolute Joule figures are TDP-calibrated upper bounds rather than external DC wattmeter measurements on ARM Cortex-A / RISC-V industrial substation gateways.
-  \item \textbf{Real Empirical ONS Records vs.\ Calibrated Urban Mobility Provenance:} Our primary power-grid experiments (Tables~\ref{tab:h3_baselines}--\ref{tab:h3_plant_vs_state}) operate exclusively on 4,032,432 real empirical ONS v1.5 Parquet records downloaded directly from the ONS Open Data Portal. Conversely, because the SPTrans Olho Vivo v2.1 API requires a private authenticated developer token (\texttt{SPTRANS\_TOKEN}), our offline urban mobility benchmark (Table~\ref{tab:h3_mobility_generalization}) executes on a deterministic 60-day synthetic digital twin calibrated to official SPTrans/CET-SP corridor velocity, headway bunching, and convective rain-shock distributions (explicitly tagged as \texttt{cet\_sptrans\_calibrated\_corridor\_twin} in the JSON manifest). Field validation against live authenticated Olho Vivo vehicle-position streams is directly supported by the released CLI (\texttt{--allow-network}) once operator credentials are provisioned.
+  \item \textbf{Stability--Plasticity Boundary and Gate 3 Outcome:} Under strict leak-free synchronous execution and fair baseline calibration, \fthree{} passes Gate 1 (Frugality) and Gate 2 (Zero-Replay Stability) but does not pass Gate 3 (Predictive Parity vs.\ ER-500). Furthermore, \texttt{Naive-Persistence} is a strong zero-compute competitor on 30-minute curtailed ratios ($0.0523$ MAE, $57.47\%$ REDATA efficiency), though it provides no calibrated upper-quantile ($q_{90}$) risk envelope ($60\%$ active PICP vs.\ $90\%$ target). Closing the accuracy gap with ER-500 without sacrificing $\rrfp \le 10\%$---for example via adaptive learning-rate schedules or decoupled shock-only plasticity---remains an open research problem.
+  \item \textbf{TDP-Scaled CPU-Time Energy Proxy vs.\ Hardware Wattmeters:} Because Windows 11 lacks Linux \texttt{sysfs} Intel RAPL counters, $\eproxy = t_{\text{CPU}} \times 35.0\,\text{W}$ is a \textbf{TDP-scaled CPU-time energy proxy} (with probe evaluation time subtracted), not a physical hardware wattmeter or RAPL measurement on ARM/RISC-V substation gateways.
+  \item \textbf{Real Empirical ONS Data vs.\ Synthetic Mobility Provenance:} Tables~\ref{tab:h3_baselines}--\ref{tab:h3_plant_vs_state} evaluate exclusively 4,032,432 real empirical ONS v1.5 Parquet records, in which the rare \texttt{PAR} curtailment code had zero occurrences. Conversely, Table~\ref{tab:h3_mobility_generalization} evaluates a deterministic synthetic digital twin parameterized by published SPTrans/CET-SP statistics (\texttt{cet\_sptrans\_calibrated\_corridor\_twin}) and must not be interpreted as live empirical transit telemetry.
+  \item \textbf{Illustrative Nature of REDATA Economic Parameters:} Law 15.504/2026 establishes a fiscal incentive regime rather than fixed power-purchase tariffs; R\$\,180/MWh and R\$\,240/MWh are illustrative scenario parameters, and real BESS/datacenter dispatch involves ramp-rate limits, inverter efficiencies, and interconnection contracts beyond our slot-level model.
+  \item \textbf{Virtual ATP Non-Binding Regime:} Our \texttt{F3-No-ATP} ablation establishes that Virtual ATP ($A_{\max}=15$, $\rho_{\text{ATP}}=0.50$) rarely binds when Dual-EMA surprisal already skips $>80\%$ of updates; exploring tighter metabolic budgets ($\rho_{\text{ATP}} \le 0.15$) under prolonged adversarial drift is left for future study.
 \end{enumerate}
 
 % =============================================================================
@@ -512,39 +554,41 @@ To uphold strict scientific transparency, we explicitly delineate three boundari
 \section{Reproducibility and Open Science}
 \label{sec:repro}
 
-All code, unit tests, benchmark configurations, figure generators, and audit manifests are released under the \textbf{MIT License} and archived as a self-contained Zenodo artifact package linked to this preprint and predecessor artifact \texttt{DOI: 10.5281/zenodo.23816665}. Every experiment is deterministic across seeds \texttt{[42, 137, 2027]} on pure CPU NumPy ($< 400$\,MB RAM during benchmark execution; $< 800$\,MB during full 4.03M-row DuckDB ingestion).
+All code, 37 automated unit/causality/conservation tests, benchmark logs, figure generators, and manifests are released under the \textbf{MIT License} (branch \texttt{scientific-revision-v1.1}, version \texttt{v1.1.0-rc1}, linked to predecessor artifact \texttt{DOI: 10.5281/zenodo.23816665}). All runs are deterministic across seeds \texttt{[42, 137, 2027]} on pure CPU NumPy ($< 215$\,MB RSS during benchmarks; $< 410$\,MB during full 4.03M-row DuckDB ingestion).
 
 \paragraph{End-to-End Reproduction Commands.}
 \begin{lstlisting}[language=bash]
-# 1. Reconcile 24 ONS v1.5 Parquet files (4,032,432 rows) -> Plant & State stores
+# 1. Reconcile 24 ONS v1.5 Parquet files (4,032,432 rows) -> global-sorted stores
 python f3_edge_ons_pipeline.py --mode process --dataset both \
-  --granularity plant --top-n 8 --start-ym 2025-11 --end-ym 2026-10
+  --granularity plant --top-n 8 --calibration-fraction 0.30 \
+  --start-ym 2025-11 --end-ym 2026-10
 python f3_edge_ons_pipeline.py --mode process --dataset both \
-  --granularity state --start-ym 2025-11 --end-ym 2026-10
+  --granularity state --calibration-fraction 0.30 \
+  --start-ym 2025-11 --end-ym 2026-10
 
-# 2. Run 3-seed ONS benchmark (Tables 1-4, Calibration + Blind Eval, Peak RSS 212 MB)
+# 2. Run 3-seed ONS benchmark (Tables 1-4, Purged Cal + Blind Eval, Peak RSS 211 MB)
 python f3_edge_metabolic_runner.py --mode full-benchmark \
   --feature-store ./data/processed/ons_features_plant.parquet \
   --secondary-feature-store ./data/processed/ons_features_state.parquet \
   --seeds 42,137,2027 --calibration-fraction 0.30
 
-# 3. Run 3-seed SPTrans cross-domain mobility generalization benchmark (Table 5)
+# 3. Run 3-seed synthetic SPTrans/CET-SP mobility stress test (Table 5)
 python f3_edge_sptrans_mobility.py --days 60 --seeds 42,137,2027 \
   --calibration-fraction 0.30 \
   --output-json ./data/processed/h3_mobility_benchmark_results.json \
   --append-tables ./data/processed/h3_real_ons_paper_tables.md
 
-# 4. Generate publication vector figures (Figs. 1-4, .pdf + 300 DPI .png) & test suite
+# 4. Generate publication vector figures (Figs. 1-4) & run causality/audit tests
 python generate_h3_paper_assets.py --output-dir ./paper/figures
-pytest -v
+python -m pytest -v
 \end{lstlisting}
 
 \paragraph{Cryptographic Artifact Provenance (SHA-256).}
-Table~\ref{tab:sha256} records representative SHA-256 hashes from \texttt{real\_ons\_data\_manifest\_h3.json} and \texttt{h3\_mobility\_benchmark\_results.json} to guarantee bit-exact dataset verification. All 24 raw ONS monthly Parquet hashes are preserved verbatim in the released JSON manifests.
+Table~\ref{tab:sha256} records representative SHA-256 checksums from \texttt{real\_ons\_data\_manifest\_h3.json} and \texttt{h3\_mobility\_benchmark\_results.json}.
 
 \begin{table}[t]
 \centering
-\caption{Selected SHA-256 cryptographic checksums of verified input and processed feature stores.}
+\caption{Selected SHA-256 cryptographic checksums of verified v1.1.0-rc1 raw inputs and globally sorted processed feature stores.}
 \label{tab:sha256}
 \footnotesize
 \resizebox{\textwidth}{!}{%
@@ -552,9 +596,9 @@ Table~\ref{tab:sha256} records representative SHA-256 hashes from \texttt{real\_
 \toprule
 Artifact Path & SHA-256 Digest (Full 64-Hex Checksum) \\
 \midrule
-\texttt{ons\_features\_plant.parquet} & \texttt{3ae05b6f2085550efe58e29b11aae58b65b976d1f73c8a8d299c88f5b0b2302b} \\
-\texttt{ons\_features\_state.parquet} & \texttt{5c0821c42d61b929c160c83181d8345b7c413030fcc240cea4fe98e10d9da94c} \\
-\texttt{sptrans\_features\_corridor.parquet} & \texttt{3df68e325e93b1af7116ef4a7a6481f31fd8b2f25bc6c6b1bedf958d0c243f92} \\
+\texttt{ons\_features\_plant.parquet} & \texttt{92f482213c9203db32b03fc132144fe0a0f8d8aea40bac9d62e0980594bdf216} \\
+\texttt{ons\_features\_state.parquet} & \texttt{b1d0db5da657a4788d56ded2b901167740d29fdb10b14d013311e575647c7541} \\
+\texttt{sptrans\_features\_corridor.parquet} & \texttt{ac11a814adb785172190c22da3e54bb063192be9ac753646ef2cd6e1207b38bd} \\
 \texttt{Restricoes\_coff\_eolicas-2025-11.parquet} & \texttt{8d070364171414387c366a96497dbbeeeca857e3d8332206e2634a664d36c943} \\
 \texttt{Restricoes\_coff\_fotovoltaica-2026-10.parquet} & \texttt{a900724b068437306624381bf70d54df1f83d510b14786f345c0f31836811e9d} \\
 \bottomrule
@@ -567,15 +611,33 @@ Artifact Path & SHA-256 Digest (Full 64-Hex Checksum) \\
 \section{Conclusion}
 \label{sec:conclusion}
 
-We presented \textbf{F3-Edge (Hypothesis H3)}, demonstrating that bioenergetically regulated continual learning (\fthree{}) scales seamlessly from discrete continual classification to task-free, delayed-feedback continuous time-series regression on real critical infrastructure. Operating with zero replay buffer and just 3,632 cache-resident \texttt{float32} parameters on 4,032,432 real Brazilian ONS Constrained-off records, \fthree{} avoids $72.2\%$--$78.8\%$ of gradient updates, slashes cumulative plasticity cost $M_1$ by $97.0\%$--$97.7\%$, holds backward transfer forgetting to $2.74\%$--$4.15\%$, outperforms 500-slot Experience Replay at $4.4\times$ lower CPU energy, and captures R\$\,29.15M ($74.98\%$ of Perfect-Foresight Oracle value) under Brazil's REDATA Law 15.504/2026. Moreover, the unmodified architecture transfers directly to S\~{a}o Paulo urban transit corridors, avoiding $75.9\%$ of updates with $2.15\%$ forgetting and beating all replay-free baselines. Together, these findings establish bioenergetic homeostatic gating and scale-invariant Fisher-EMA metaplasticity as a practical foundation for resilient, low-energy edge intelligence across emerging-market grids and smart cities.
+We presented \textbf{F3-Edge (Hypothesis H3, v1.1.0-rc1)}, an auditable, leak-free empirical evaluation of zero-replay bioenergetic continual learning (\fthree{}) on task-free, delayed-feedback multi-horizon regression over 4,032,432 real Brazilian ONS Constrained-off records and a supplementary synthetic SPTrans/CET-SP urban mobility stress test. Operating in 212.86\,KB of total learner state (3,632 parameters, 211.06\,MB peak RSS), \fthree{} passes predefined Frugality and Zero-Replay Stability gates across Plant-Level, State-Level, and synthetic mobility streams---avoiding $81.1\%$--$86.4\%$ of gradient updates, cutting plasticity cost $M_1$ by $83.1\%$--$97.4\%$ versus calibrated \texttt{Online-Adam}, reducing regime-revisit forgetting by $2.6\times$--$7.0\times$ relative to \texttt{Online-Adam} and \texttt{Online-EWC}, and achieving the highest illustrative REDATA dispatch value among all learned models (R\$\,18.38M across 8$\times$10\,MW complexes, $57.32\%$ of oracle). Equally important, our leak-free protocol exposes where zero-replay bioenergetic gating currently falls short: constrained to hold $\rrfp \le 10\%$, \fthree{} does not reach raw Active MAE parity with 500-slot \texttt{Experience-Replay-500} or \texttt{Naive-Persistence} (overall Gate 3: \texttt{NO-GO}), and Virtual ATP rarely binds below Dual-EMA surprisal. By documenting both genuine mechanistic strengths (surprisal selection and sparse top-quantile anchoring) and concrete failure boundaries without temporal leakage, F3-Edge establishes a rigorous benchmark for future frugal continual edge forecasters.
 
 % =============================================================================
 % 9. BIBLIOGRAPHY (Verified, self-contained inline thebibliography)
 % =============================================================================
-\begin{thebibliography}{15}
+\begin{thebibliography}{19}
 
 \bibitem{oliveira2026f3agi}
-H.~Oliveira, ``F3-AGI v4.0: Bioenergetic Homeostatic Plasticity and Scale-Invariant Metaplasticity for Zero-Replay Continual Learning,'' Polybee AI Research Preprint, \texttt{arXiv:2611.13325}, Zenodo Artifact \texttt{DOI: 10.5281/zenodo.23816665}, 2026.
+H.~Oliveira, ``F3-AGI v4.0: Bioenergetically-Gated Active Inference, Metaplastic Preconditioning, and Residual Program Synthesis for Sample-Efficient Abstract Reasoning,'' \emph{arXiv preprint arXiv:2611.13325}, Zenodo Artifact \texttt{DOI: 10.5281/zenodo.23816665}, 2026.
+
+\bibitem{pache2026}
+A.~Pache and M.~C.~W. van Rossum, ``Mistake gating leads to energy and memory efficient continual learning,'' \emph{arXiv preprint arXiv:2604.14336}, 2026.
+
+\bibitem{aguilar2026}
+I.~Aguilar, Z.~A. Zainal, and O.~Kavehei, ``Metaplasticity as adaptive gradient preconditioning for incremental learning,'' \emph{arXiv preprint arXiv:2608.14634}, 2026.
+
+\bibitem{zhang2023onenet}
+Y.-F.~Zhang, Q.~Wen, X.~Wang, W.~Chen, L.~Sun, Z.~Zhang, L.~Wang, R.~Jin, and T.~Tan, ``OneNet: Enhancing Time Series Forecasting Models under Concept Drift by Online Ensembling,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~36, 2023.
+
+\bibitem{zhao2025proceed}
+L.~Zhao and Y.~Shen, ``Proactive Model Adaptation Against Concept Drift for Online Time Series Forecasting,'' in \emph{Proceedings of the 31st ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)}, \texttt{arXiv:2412.08435}, 2025.
+
+\bibitem{chen2025leaf}
+W.~Chen, Z.~Zhu, Y.~Zhang, L.~Shen, L.~Yang, Q.~Wen, and L.~Sun, ``Learning to Extrapolate and Adjust: Two-Stage Meta-Learning for Concept Drift in Online Time Series Forecasting,'' in \emph{Proceedings of the 34th International Joint Conference on Artificial Intelligence (IJCAI)}, 2025.
+
+\bibitem{li2026beyond}
+X.-W.~Li, F.~Teng, C.~Zhou, and Q.~Duan, ``Beyond Uniform Updates: Drift Pattern Aware Online Time Series Forecasting Under Delayed Feedback,'' in \emph{Proceedings of the 35th International Joint Conference on Artificial Intelligence (IJCAI)}, 2026.
 
 \bibitem{kirkpatrick2017ewc}
 J.~Kirkpatrick, R.~Pascanu, N.~Rabinowitz, J.~Veness, G.~Desjardins, A.~A. Rusu, K.~Milan, J.~Quan, T.~Ramalho, A.~Grabska-Barwinska, D.~Hassabis, C.~Clopath, D.~Kumaran, and R.~Hadsell, ``Overcoming catastrophic forgetting in neural networks,'' \emph{Proceedings of the National Academy of Sciences (PNAS)}, vol.~114, no.~13, pp.~3521--3526, 2017.
@@ -591,12 +653,6 @@ D.~Rolnick, A.~Ahuja, J.~Schwarz, T.~Lillicrap, and G.~Wayne, ``Experience repla
 
 \bibitem{gama2013prequential}
 J.~Gama, R.~Sebasti\~{a}o, and P.~P. Rodrigues, ``On evaluating stream learning algorithms,'' \emph{Machine Learning}, vol.~90, no.~3, pp.~317--346, 2013.
-
-\bibitem{pache2026}
-L.~Pache and M.~C.~W. van Rossum, ``Metabolic constraints and energy-efficient synaptic consolidation in continual neural adaptation,'' \emph{arXiv preprint arXiv:2604.14336}, 2026.
-
-\bibitem{aguilar2026}
-C.~Aguilar, M.~S. Ferreira, and R.~T. Silva, ``Homeostatic surprisal gating for non-stationary industrial edge forecasting,'' \emph{arXiv preprint arXiv:2608.14634}, 2026.
 
 \bibitem{kingma2015adam}
 D.~P. Kingma and J.~Ba, ``Adam: A method for stochastic optimization,'' in \emph{International Conference on Learning Representations (ICLR)}, 2015.
@@ -625,34 +681,37 @@ SPTrans \& Companhia de Engenharia de Tr\'{a}fego de S\~{a}o Paulo (CET-SP), ``A
 % APPENDIX A: CALIBRATION AUDIT & MULTI-HORIZON DIAGNOSTICS
 % =============================================================================
 \appendix
-\section{Calibration Audit and Per-Horizon Diagnostics}
+\section{Purged Calibration Audit and Per-Horizon Diagnostics}
 \label{app:calibration}
 
-To ensure full transparency of the chronological 30\% Calibration Split (never touching the blind 70\% evaluation period), Table~\ref{tab:app_calib} summarizes the 12-trial 2-stage coordinate calibration trajectory on the real ONS Plant-Level stream (42,024 steps, seed 42), while Table~\ref{tab:app_horizons} reports the exact per-lead-time MAE degradation ($t+1$ through $t+6$, 30 to 180 minutes ahead) plotted in Figure~\ref{fig:horizon_cross}(a).
+Table~\ref{tab:app_calib} records the complete 15-trial coordinate calibration trajectory of \fthree{} on the purged 30\% ONS Plant-Level Calibration Split (41,976 steps, seed 42; never inspecting the blind 70\% split), illustrating how the $\rrfp \le 10\%$ stability constraint selects $\eta=0.003$, $\tau_{\text{gate}}=1.15$, $\lambda_{\text{anchor}}=0.25$ over higher-plasticity candidates. Table~\ref{tab:app_horizons} reports exact per-horizon MAE degradation from $t+1$ (30\,min) to $t+6$ (180\,min) across all baselines.
 
 \begin{table}[h]
 \centering
-\caption{Complete 12-trial 2-stage coordinate calibration audit on the chronological 30\% ONS Plant-Level Calibration Split (42,024 steps, seed 42). All 12 trials satisfy calibration constraints ($\uavoid \ge 50\%$, $\bwt \le 10\%$); Stage 2 selects $\eta=0.0045$, $\tau_{\text{gate}}=0.85$, $\lambda_{\text{anchor}}=0.05$ (bold), which is then frozen for all 3 blind evaluation seeds.}
+\caption{Complete 15-trial 2-stage coordinate calibration audit on the purged 30\% ONS Plant-Level Calibration Split (41,976 steps, 48 embargoed steps, seed 42). Only $\eta=0.003, \tau_{\text{gate}}=1.15$ trials satisfy both calibration constraints ($\uavoid \ge 50\%$, $\rrfp \le 10\%$); Stage 2 selects $\eta=0.003$, $\tau_{\text{gate}}=1.15$, $\lambda_{\text{anchor}}=0.25$ (bold).}
 \label{tab:app_calib}
 \footnotesize
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{llrrrrrrr}
+\begin{tabular}{llrrrrrrrc}
 \toprule
-Stage & $(\eta,\;\tau_{\text{gate}},\;\lambda_{\text{anchor}})$ & Score & Active MAE & Shock MAE & $L_{q50}$ & BWT (\%) & $U_{\text{avoid}}$ (\%) & $M_1$ \\
+Stage & $(\eta,\;\tau_{\text{gate}},\;\lambda_{\text{anchor}})$ & Score & Active MAE & Shock MAE & $L_{q50}$ & $\rrfp$ (\%) & $U_{\text{avoid}}$ (\%) & $M_1$ & Meets Gates \\
 \midrule
-Stage 1 & $(0.0018,\; 0.85,\; 0.15)$ & 0.102198 & 0.05844 & 0.04820 & 0.02962 & 0.762 & 70.87 & 520.2 \\
-Stage 1 & $(0.0018,\; 1.05,\; 0.15)$ & 0.110776 & 0.06341 & 0.05224 & 0.03171 & 1.009 & 81.41 & 366.1 \\
-Stage 1 & $(0.0018,\; 1.25,\; 0.15)$ & 0.124980 & 0.07372 & 0.05932 & 0.03433 & 0.641 & 88.24 & 255.5 \\
-Stage 1 & $(0.0030,\; 0.85,\; 0.15)$ & 0.097789 & 0.05539 & 0.04573 & 0.02883 & 0.938 & 73.04 & 792.2 \\
-Stage 1 & $(0.0030,\; 1.05,\; 0.15)$ & 0.104547 & 0.05911 & 0.04869 & 0.03050 & 1.207 & 82.83 & 549.7 \\
-Stage 1 & $(0.0030,\; 1.25,\; 0.15)$ & 0.114457 & 0.06582 & 0.05321 & 0.03319 & 1.030 & 89.30 & 374.7 \\
-Stage 1 & $(0.0045,\; 0.85,\; 0.15)$ & 0.095880 & 0.05392 & 0.04445 & 0.02838 & 1.191 & 74.36 & 1115.8 \\
-Stage 1 & $(0.0045,\; 1.05,\; 0.15)$ & 0.101370 & 0.05719 & 0.04692 & 0.02995 & 1.135 & 83.96 & 757.4 \\
-Stage 1 & $(0.0045,\; 1.25,\; 0.15)$ & 0.109213 & 0.06229 & 0.05014 & 0.03238 & 1.056 & 90.04 & 510.7 \\
+Stage 1 & $(0.003,\; 0.75,\; 0.15)$ & 0.305280 & 0.09740 & 0.07576 & 0.04223 & 13.756 & 59.16 & 139.8 & No \\
+Stage 1 & $(0.003,\; 0.95,\; 0.15)$ & 0.262630 & 0.10435 & 0.08028 & 0.04349 & 11.359 & 68.98 & 124.6 & No \\
+Stage 1 & $(0.003,\; 1.15,\; 0.15)$ & 0.209061 & 0.11463 & 0.08530 & 0.04531 & 8.265 & 77.81 & 105.0 & Yes \\
+Stage 1 & $(0.006,\; 0.75,\; 0.15)$ & 0.433445 & 0.07684 & 0.06229 & 0.03880 & 20.957 & 61.63 & 238.2 & No \\
+Stage 1 & $(0.006,\; 0.95,\; 0.15)$ & 0.383902 & 0.08280 & 0.06667 & 0.04013 & 18.298 & 71.89 & 207.2 & No \\
+Stage 1 & $(0.006,\; 1.15,\; 0.15)$ & 0.321566 & 0.09000 & 0.07175 & 0.04189 & 14.965 & 79.42 & 177.0 & No \\
+Stage 1 & $(0.012,\; 0.75,\; 0.15)$ & 0.489153 & 0.06677 & 0.05562 & 0.03708 & 24.169 & 64.09 & 417.6 & No \\
+Stage 1 & $(0.012,\; 0.95,\; 0.15)$ & 0.463884 & 0.07179 & 0.05892 & 0.03818 & 22.684 & 74.70 & 351.3 & No \\
+Stage 1 & $(0.012,\; 1.15,\; 0.15)$ & 0.442541 & 0.07717 & 0.06258 & 0.03969 & 21.339 & 82.38 & 288.6 & No \\
+Stage 1 & $(0.020,\; 0.75,\; 0.15)$ & 0.503448 & 0.06281 & 0.05333 & 0.03631 & 25.084 & 65.18 & 654.7 & No \\
+Stage 1 & $(0.020,\; 0.95,\; 0.15)$ & 0.441878 & 0.06762 & 0.05607 & 0.03759 & 21.965 & 76.40 & 532.2 & No \\
+Stage 1 & $(0.020,\; 1.15,\; 0.15)$ & 0.464093 & 0.07288 & 0.05942 & 0.03923 & 22.611 & 84.22 & 417.6 & No \\
 \midrule
-\textbf{Stage 2} & $\mathbf{(0.0045,\; 0.85,\; 0.05)}$ & \textbf{0.094856} & \textbf{0.05327} & \textbf{0.04380} & \textbf{0.02831} & \textbf{1.184} & \textbf{74.20} & \textbf{1112.8} \\
-Stage 2 & $(0.0045,\; 0.85,\; 0.25)$ & 0.096266 & 0.05440 & 0.04496 & 0.02844 & 0.999 & 74.41 & 1121.7 \\
-Stage 2 & $(0.0045,\; 0.85,\; 0.45)$ & 0.098113 & 0.05517 & 0.04565 & 0.02860 & 1.330 & 74.46 & 1134.0 \\
+Stage 2 & $(0.003,\; 1.15,\; 0.05)$ & 0.211683 & 0.11350 & 0.08445 & 0.04527 & 8.456 & 77.79 & 104.5 & Yes \\
+\textbf{Stage 2} & $\mathbf{(0.003,\; 1.15,\; 0.25)}$ & \textbf{0.208954} & \textbf{0.11566} & \textbf{0.08612} & \textbf{0.04534} & \textbf{8.194} & \textbf{77.77} & \textbf{105.7} & \textbf{Yes} \\
+Stage 2 & $(0.003,\; 1.15,\; 0.50)$ & 0.220006 & 0.11819 & 0.08823 & 0.04544 & 8.532 & 77.66 & 107.2 & Yes \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -666,12 +725,15 @@ Stage 2 & $(0.0045,\; 0.85,\; 0.45)$ & 0.098113 & 0.05517 & 0.04565 & 0.02860 & 
 \toprule
 Method & $t+1$ (30m) & $t+2$ (60m) & $t+3$ (90m) & $t+4$ (120m) & $t+5$ (150m) & $t+6$ (180m) \\
 \midrule
-Static-Holdout & $0.2683 \pm 0.0973$ & $0.1677 \pm 0.0222$ & $0.2396 \pm 0.0450$ & $0.3188 \pm 0.1018$ & $0.3220 \pm 0.0809$ & $0.3187 \pm 0.0912$ \\
-Periodic-Retrain & $0.0510 \pm 0.0002$ & $0.0657 \pm 0.0004$ & $0.0771 \pm 0.0002$ & $0.0865 \pm 0.0008$ & $0.0942 \pm 0.0008$ & $0.1014 \pm 0.0007$ \\
-Online-Adam & $0.1373 \pm 0.0002$ & $0.1472 \pm 0.0002$ & $0.1566 \pm 0.0009$ & $0.1647 \pm 0.0009$ & $0.1704 \pm 0.0015$ & $0.1752 \pm 0.0012$ \\
-Online-EWC & $0.1143 \pm 0.0015$ & $0.1261 \pm 0.0029$ & $0.1365 \pm 0.0018$ & $0.1440 \pm 0.0019$ & $0.1492 \pm 0.0012$ & $0.1543 \pm 0.0007$ \\
-Experience-Replay-500 & $0.0600 \pm 0.0008$ & $0.0768 \pm 0.0004$ & $0.0909 \pm 0.0003$ & $0.1019 \pm 0.0007$ & $0.1104 \pm 0.0004$ & $0.1171 \pm 0.0005$ \\
-\textbf{F3-Metabolic-Optim} & $\mathbf{0.0480 \pm 0.0009}$ & $\mathbf{0.0611 \pm 0.0007}$ & $\mathbf{0.0718 \pm 0.0009}$ & $\mathbf{0.0819 \pm 0.0001}$ & $\mathbf{0.0913 \pm 0.0010}$ & $\mathbf{0.0976 \pm 0.0003}$ \\
+Naive-Persistence & $\mathbf{0.0388 \pm 0.0000}$ & $0.0526 \pm 0.0000$ & $0.0647 \pm 0.0000$ & $0.0760 \pm 0.0000$ & $0.0858 \pm 0.0000$ & $0.0948 \pm 0.0000$ \\
+Seasonal-Persistence-24h & $0.0867 \pm 0.0000$ & $0.0904 \pm 0.0000$ & $0.0954 \pm 0.0000$ & $0.1009 \pm 0.0000$ & $0.1067 \pm 0.0000$ & $0.1124 \pm 0.0000$ \\
+Online-Linear-Ridge & $0.0784 \pm 0.0014$ & $0.0897 \pm 0.0015$ & $0.1013 \pm 0.0005$ & $0.1107 \pm 0.0009$ & $0.1170 \pm 0.0009$ & $0.1204 \pm 0.0008$ \\
+Static-Holdout & $0.0524 \pm 0.0044$ & $0.0690 \pm 0.0062$ & $0.0810 \pm 0.0031$ & $0.0846 \pm 0.0012$ & $0.0882 \pm 0.0046$ & $0.0941 \pm 0.0029$ \\
+Periodic-Retrain & $0.0449 \pm 0.0002$ & $0.0584 \pm 0.0003$ & $0.0681 \pm 0.0003$ & $0.0761 \pm 0.0004$ & $0.0812 \pm 0.0006$ & $0.0854 \pm 0.0003$ \\
+Online-Adam & $0.0532 \pm 0.0007$ & $0.0663 \pm 0.0003$ & $0.0764 \pm 0.0004$ & $0.0838 \pm 0.0001$ & $0.0894 \pm 0.0010$ & $0.0946 \pm 0.0001$ \\
+Online-EWC & $0.0532 \pm 0.0008$ & $0.0658 \pm 0.0006$ & $0.0761 \pm 0.0002$ & $0.0836 \pm 0.0003$ & $0.0890 \pm 0.0009$ & $0.0942 \pm 0.0003$ \\
+Experience-Replay-500 & $0.0394 \pm 0.0001$ & $\mathbf{0.0517 \pm 0.0003}$ & $\mathbf{0.0609 \pm 0.0003}$ & $\mathbf{0.0693 \pm 0.0004}$ & $\mathbf{0.0760 \pm 0.0009}$ & $\mathbf{0.0813 \pm 0.0005}$ \\
+\textbf{F3-Metabolic-Optim} & $0.0534 \pm 0.0014$ & $0.0633 \pm 0.0029$ & $0.0723 \pm 0.0031$ & $0.0793 \pm 0.0049$ & $0.0889 \pm 0.0075$ & $0.0940 \pm 0.0040$ \\
 \bottomrule
 \end{tabular}}
 \end{table}

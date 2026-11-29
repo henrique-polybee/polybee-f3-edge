@@ -362,3 +362,71 @@ def test_ckan_discovery_and_streaming_download_mocked(tmp_path: Path) -> None:
     assert dest.exists()
     assert sha_hex == expected_sha
     assert pipe.compute_file_sha256(dest) == expected_sha
+
+
+def test_calibration_only_cohort_selection_no_blind_eval_leakage(tmp_path: Path) -> None:
+    """
+    CR-02: Top-N plant selection must depend ONLY on the first 30% chronological
+    calibration window. Massively inflating curtailment of Plant B in the 70%
+    blind eval period MUST NOT cause Plant B to overtake Plant A.
+    """
+    raw_dir = tmp_path / "raw"
+    proc_dir = tmp_path / "proc"
+    raw_dir.mkdir()
+
+    n_slots = 100
+    t0 = dt.datetime(2026, 9, 1, 0, 0, 0)
+    rows_a_ts = [t0 + dt.timedelta(minutes=30 * i) for i in range(n_slots)]
+
+    # Plant A: high curtailment (50 MW) in first 30% calibration, 0 MW after
+    # Plant B: low curtailment (5 MW) in first 30% calibration, HUGE (500 MW) in 70% blind eval!
+    gnra_a = [50.0 if i < 30 else 0.0 for i in range(n_slots)]
+    gnra_b = [5.0 if i < 30 else 500.0 for i in range(n_slots)]
+
+    all_ids = ["PLANT_A"] * n_slots + ["PLANT_B"] * n_slots
+    all_ts = rows_a_ts + rows_a_ts
+    all_gnra = gnra_a + gnra_b
+    n_tot = len(all_ids)
+
+    tbl = pa.table(
+        {
+            "id_subsistema": pa.array(["NE"] * n_tot, type=pa.string()),
+            "id_estado": pa.array(["RN"] * n_tot, type=pa.string()),
+            "id_ons": pa.array(all_ids, type=pa.string()),
+            "ceg": pa.array(["CEG_1"] * n_tot, type=pa.string()),
+            "nom_usina": pa.array(all_ids, type=pa.string()),
+            "din_instante": pa.array(all_ts, type=pa.timestamp("us")),
+            "val_geracao": pa.array([20.0] * n_tot, type=pa.float32()),
+            "val_geracaolimitada": pa.array([20.0] * n_tot, type=pa.float32()),
+            "val_disponibilidade": pa.array([100.0] * n_tot, type=pa.float32()),
+            "val_geracaoreferencia": pa.array([80.0] * n_tot, type=pa.float32()),
+            "val_geracaoreferenciafinal": pa.array([80.0] * n_tot, type=pa.float32()),
+            "cod_razaorestricao": pa.array(["ENE"] * n_tot, type=pa.string()),
+            "cod_origemrestricao": pa.array(["SIS"] * n_tot, type=pa.string()),
+            "dsc_restricao": pa.array(["ENE"] * n_tot, type=pa.string()),
+            "id_pontoconexao": pa.array(["PC1"] * n_tot, type=pa.string()),
+            "nom_pontoconexao": pa.array(["SE1"] * n_tot, type=pa.string()),
+            "nom_agenteoperador": pa.array(["OP1"] * n_tot, type=pa.string()),
+            "val_geracaonaorealizadaapurada": pa.array(all_gnra, type=pa.float32()),
+            "num_minutos_rel": pa.array([0] * n_tot, type=pa.int16()),
+            "num_minutos_cnf": pa.array([0] * n_tot, type=pa.int16()),
+            "num_minutos_ene": pa.array([30] * n_tot, type=pa.int16()),
+            "num_minutos_restricao": pa.array([30] * n_tot, type=pa.int16()),
+        }
+    )
+    pq.write_table(tbl, raw_dir / "Restricoes_coff_eolicas-2026-09.parquet")
+
+    mm = pipe.MemoryMonitor(budget_mb=800.0)
+    rec = pipe.OutOfCoreReconciler(raw_dir, proc_dir, _make_logger(), mm)
+    report = rec.reconcile(
+        dataset="eolica",
+        start_ym="2026-09",
+        end_ym="2026-09",
+        granularity="plant",
+        top_n=1,
+        calibration_fraction=0.30,
+    )
+    assert report.selected_entities == ["PLANT_A"], (
+        f"Top-1 leaked from blind eval! Expected ['PLANT_A'], got {report.selected_entities}"
+    )
+    assert report.cohort_selection_cutoff_utc is not None

@@ -660,9 +660,10 @@ def test_chronological_calibration_split_multiseed_and_table4(tmp_path: Path) ->
     out_md = tmp_path / "h3_real_ons_paper_tables.md"
 
     split = runner.compute_chronological_split_ts(plant_path, calibration_fraction=0.30)
-    assert split["calibration_rows"] + split["eval_rows"] == 300
-    assert 80 <= split["calibration_rows"] <= 100
-    assert split["calibration_end_utc"] == split["eval_start_utc"]
+    assert split["calibration_rows"] + split["purged_rows"] + split["eval_rows"] == 300
+    assert split["purged_rows"] == 6
+    assert split["cal_max_ts_us"] == split["split_ts_us"] - 6 * 1800 * 1_000_000
+    assert split["calibration_end_utc"] < split["eval_start_utc"]
 
     parser = runner.build_arg_parser()
     args = parser.parse_args(
@@ -792,15 +793,279 @@ def test_sptrans_mobility_end_to_end_cli_and_idempotent_table5(tmp_path: Path) -
     assert report["metadata"]["model_architecture"]["num_params"] == 3632
     assert report["metadata"]["model_architecture"]["architectural_changes_from_ons"] == "none"
     assert report["metadata"]["data_provenance"]["provenance"] == "cet_sptrans_calibrated_corridor_twin"
-    assert set(report["results_by_method"].keys()) == set(runner.BASELINE_METHODS)
+    assert report["metadata"]["data_provenance"]["is_synthetic"] is True
+    assert set(report["results_by_method"].keys()) == set(mob.MOBILITY_METHODS)
+    assert "F3-No-Anchors" in report["results_by_method"]
     assert report["results_by_method"]["F3-Metabolic-Optim"]["replay_buffer_slots"] == 0
 
     # Verify idempotent Table 5 append (never duplicates when called twice)
     table5_md = mob.format_table5_markdown(report)
     mob.append_or_replace_table5_in_markdown(out_md, table5_md)
     md_text = out_md.read_text(encoding="utf-8")
-    assert md_text.count("## Table 5: Cross-Domain Generalization") == 1
+    assert md_text.count("## Table 5: Supplementary Synthetic Urban Mobility") == 1
     assert "\\label{tab:h3_mobility_generalization}" in md_text
+
+
+# ---------------------------------------------------------------------------
+# 9. Scientific Revision v1.1 Regression Tests (CR-01, CR-02, CR-05, MA-02..05)
+# ---------------------------------------------------------------------------
+
+
+def _write_multi_entity_feature_parquet(
+    path: Path,
+    entities: List[str],
+    n_timestamps: int = 40,
+    seed: int = 123,
+    reverse_within_ts: bool = False,
+    perturb_entity: str | None = None,
+    perturb_from_ts_idx: int = 20,
+) -> Path:
+    """Write a globally sorted multi-entity feature Parquet for CR-01 tests."""
+    rng = np.random.default_rng(seed)
+    target_names = pipe.get_target_names(6)
+    schema = pipe.build_feature_arrow_schema(6)
+    base_ts = 1_782_864_000_000_000  # 2026-07-01T00:00:00Z in us
+
+    # Generate independent deterministic trajectories per entity
+    per_ent = {}
+    for e_idx, ent in enumerate(sorted(entities)):
+        e_rng = np.random.default_rng(seed + 1000 + e_idx * 37)
+        X_e = e_rng.normal(0.0, 0.7, size=(n_timestamps, 64)).astype(np.float32)
+        ratios = e_rng.uniform(0.0, 0.75, size=n_timestamps).astype(np.float32)
+        mws = (ratios * np.float32(100.0)).astype(np.float32)
+        regs = (e_rng.integers(0, 5, size=n_timestamps)).astype(np.int8)
+        prev_regs = np.roll(regs, 1)
+        prev_regs[0] = np.int8(0)
+        X_e[:, runner.IDX_LAG1_DISP] = np.float32(100.0)
+        X_e[:, runner.IDX_LAG1_RATIO] = np.roll(ratios, 1)
+        X_e[0, runner.IDX_LAG1_RATIO] = np.float32(0.0)
+        X_e[:, runner.IDX_WAS_LIMITED_TM1] = (prev_regs != 0).astype(np.float32)
+        X_e[:, runner.IDX_PREV_REGIME_UNCONSTRAINED] = (prev_regs == 0).astype(np.float32)
+        X_e[:, runner.IDX_REGIME_RUN_LENGTH_LOG] = np.float32(1.2)
+        if perturb_entity == ent:
+            X_e[perturb_from_ts_idx:] = np.float32(9.5)
+            ratios[perturb_from_ts_idx:] = np.float32(0.99)
+            mws[perturb_from_ts_idx:] = np.float32(250.0)
+            regs[perturb_from_ts_idx:] = np.int8(4)
+        per_ent[ent] = (X_e, ratios, mws, prev_regs, regs)
+
+    order_ents = list(reversed(sorted(entities))) if reverse_within_ts else list(sorted(entities))
+    step_list: List[int] = []
+    ts_list: List[int] = []
+    ent_list: List[str] = []
+    x_list: List[List[float]] = []
+    ymw_list: List[float] = []
+    yr_list: List[float] = []
+    yh_lists: List[List[float]] = [[] for _ in range(6)]
+    gnra_t1_list: List[float] = []
+    pr_list: List[int] = []
+    tr_list: List[int] = []
+
+    for t in range(n_timestamps):
+        ts_val = base_ts + t * 1_800_000_000
+        for ent in order_ents:
+            X_e, ratios, mws, prev_regs, regs = per_ent[ent]
+            step_list.append(t)
+            ts_list.append(ts_val)
+            ent_list.append(ent)
+            x_list.append(X_e[t].tolist())
+            ymw_list.append(float(mws[t]))
+            yr_list.append(float(ratios[t]))
+            for h in range(1, 7):
+                idx_h = min(n_timestamps - 1, t + h)
+                yh_lists[h - 1].append(float(ratios[idx_h]))
+            gnra_t1_list.append(float(mws[min(n_timestamps - 1, t + 1)]))
+            pr_list.append(int(prev_regs[t]))
+            tr_list.append(int(regs[t]))
+
+    cols = {
+        "step_idx": pa.array(step_list, type=pa.int32()),
+        "din_instante": pa.array(ts_list, type=pa.timestamp("us")),
+        "entity_id": pa.array(ent_list, type=pa.string()),
+        "x_features": pa.array(x_list, type=pa.list_(pa.float32(), 64)),
+        "y_curtailment_mw": pa.array(ymw_list, type=pa.float32()),
+        "y_curtailment_ratio": pa.array(yr_list, type=pa.float32()),
+        "true_gnra_mw_t_plus_1": pa.array(gnra_t1_list, type=pa.float32()),
+        "prev_regime_t_minus_1": pa.array(pr_list, type=pa.int8()),
+        "true_regime_t": pa.array(tr_list, type=pa.int8()),
+    }
+    for h in range(1, 7):
+        cols[f"y_curtailment_ratio_t_plus_{h}"] = pa.array(yh_lists[h - 1], type=pa.float32())
+    pq.write_table(pa.table(cols, schema=schema), path)
+    return path
+
+
+def test_strict_global_timestamp_monotonicity(tmp_path: Path) -> None:
+    """CR-01: Assert t_global^(k) <= t_global^(k+1) across materialized ONS feature stream."""
+    raw_dir = tmp_path / "raw"
+    proc_dir = tmp_path / "proc"
+    pipe.SyntheticONSGenerator(seed=42).generate(raw_dir, dataset="both", days=6)
+    mm = pipe.MemoryMonitor(budget_mb=800.0)
+    logger = pipe.configure_logging("WARNING")
+
+    rec = pipe.OutOfCoreReconciler(raw_dir, proc_dir, logger, mm)
+    rep = rec.reconcile(dataset="both", granularity="plant", top_n=4, calibration_fraction=0.30)
+    assert rep.cohort_selection_cutoff_utc is not None
+
+    feat_path = proc_dir / "ons_features_plant.parquet"
+    eng = pipe.PrequentialFeatureEngineer(logger, mm, horizon_steps=6, warmup_steps=1)
+    eng.materialize(rep.view_path, feat_path)
+
+    stream = pipe.PrequentialONSStream(feat_path, batch_size=1)
+    prev_ts = ""
+    count = 0
+    for _, ts_str, _, _, _, _, _ in stream:
+        if prev_ts:
+            assert ts_str >= prev_ts, f"Global monotonicity violated: {ts_str} < {prev_ts}"
+        prev_ts = ts_str
+        count += 1
+    assert count > 0
+
+    # Also verify cohort iterator yields strictly increasing unique timestamps
+    last_ts_us = -1
+    for ts_us, _, ent_list, _, _, gnra_t1, _, _ in stream.iter_timestamp_cohorts():
+        assert ts_us > last_ts_us
+        assert len(ent_list) >= 1
+        assert gnra_t1 is not None and len(gnra_t1) == len(ent_list)
+        last_ts_us = ts_us
+
+
+@pytest.mark.parametrize(
+    "method_name",
+    [
+        "Online-Linear-Ridge",
+        "Online-Adam",
+        "Online-EWC",
+        "Experience-Replay-500",
+        "F3-Metabolic-Optim",
+    ],
+)
+def test_same_timestamp_entity_permutation_invariance(tmp_path: Path, method_name: str) -> None:
+    """
+    CR-01: Permuting the row order of entities within the same global timestamp
+    t_global MUST produce bit-for-bit identical predictions at t_global and at
+    every subsequent timestamp t > t_global!
+    """
+    ents = ["PLANT_A", "PLANT_B", "PLANT_C", "PLANT_D"]
+    p_fwd = _write_multi_entity_feature_parquet(
+        tmp_path / "fwd.parquet", ents, n_timestamps=30, reverse_within_ts=False
+    )
+    p_rev = _write_multi_entity_feature_parquet(
+        tmp_path / "rev.parquet", ents, n_timestamps=30, reverse_within_ts=True
+    )
+
+    def _collect_preds(pq_path: Path):
+        learner = runner.build_learner(method_name, seed=42, total_steps_hint=200)
+        preds_by_key = {}
+        stream = pipe.PrequentialONSStream(pq_path, batch_size=256)
+        min_mat_us = 6 * 1800 * 1_000_000
+        for ts_us, step_arr, ent_list, x_mat, y_mat, _, pr_arr, tr_arr in stream.iter_timestamp_cohorts():
+            p50, p90, caches = learner.predict_cohort(x_mat)
+            for i, e in enumerate(ent_list):
+                preds_by_key[(ts_us, e)] = (p50[i].copy(), p90[i].copy())
+            learner.observe_and_train_cohort(
+                ts_us, step_arr, ent_list, x_mat, y_mat, pr_arr, tr_arr, caches,
+                min_maturity_delta_us=min_mat_us,
+            )
+        return preds_by_key
+
+    out_fwd = _collect_preds(p_fwd)
+    out_rev = _collect_preds(p_rev)
+    assert set(out_fwd.keys()) == set(out_rev.keys())
+    for key in out_fwd:
+        np.testing.assert_array_equal(out_fwd[key][0], out_rev[key][0])
+        np.testing.assert_array_equal(out_fwd[key][1], out_rev[key][1])
+
+
+@pytest.mark.parametrize(
+    "method_name",
+    ["Online-Adam", "Online-EWC", "Experience-Replay-500", "F3-Metabolic-Optim"],
+)
+def test_zero_cross_entity_future_leakage(tmp_path: Path, method_name: str) -> None:
+    """
+    CR-01: Perturbing future timestamps t > t_0 of Entity A MUST have exactly 0.0
+    effect on predictions of Entity B at all timestamps t <= t_0.
+    """
+    ents = ["ENTITY_A", "ENTITY_B"]
+    t0_idx = 18
+    p_clean = _write_multi_entity_feature_parquet(
+        tmp_path / "clean.parquet", ents, n_timestamps=32, perturb_entity=None
+    )
+    p_pert = _write_multi_entity_feature_parquet(
+        tmp_path / "pert.parquet",
+        ents,
+        n_timestamps=32,
+        perturb_entity="ENTITY_A",
+        perturb_from_ts_idx=t0_idx + 1,
+    )
+
+    def _run_preds(pq_path: Path):
+        learner = runner.build_learner(method_name, seed=42, total_steps_hint=200)
+        preds_b = []
+        stream = pipe.PrequentialONSStream(pq_path, batch_size=256)
+        min_mat_us = 6 * 1800 * 1_000_000
+        for t_idx, (ts_us, step_arr, ent_list, x_mat, y_mat, _, pr_arr, tr_arr) in enumerate(
+            stream.iter_timestamp_cohorts()
+        ):
+            p50, p90, caches = learner.predict_cohort(x_mat)
+            b_idx = ent_list.index("ENTITY_B")
+            preds_b.append((t_idx, p50[b_idx].copy(), p90[b_idx].copy()))
+            learner.observe_and_train_cohort(
+                ts_us, step_arr, ent_list, x_mat, y_mat, pr_arr, tr_arr, caches,
+                min_maturity_delta_us=min_mat_us,
+            )
+        return preds_b
+
+    clean_b = _run_preds(p_clean)
+    pert_b = _run_preds(p_pert)
+    for t_idx in range(t0_idx + 1):
+        np.testing.assert_array_equal(clean_b[t_idx][1], pert_b[t_idx][1])
+        np.testing.assert_array_equal(clean_b[t_idx][2], pert_b[t_idx][2])
+
+
+def test_economic_dispatch_conservation_true_gnra_and_sensitivity() -> None:
+    """
+    CR-05: Verify physical capacity conservation, true realized GNRa_{t+1} accounting,
+    fleet vs. per-complex 10 MW normalization, and 3-scenario tariff sensitivity.
+    """
+    oracle = runner.EconomicDispatchOracle(
+        flex_load_mw=10.0,
+        slot_hours=0.5,
+        captured_brl_per_mwh=180.0,
+        penalty_brl_per_mwh=240.0,
+        dispatch_threshold=0.12,
+    )
+    x = np.zeros(64, dtype=np.float32)
+    x[runner.IDX_LAG1_DISP] = np.float32(999.0)  # Should be ignored when true_gnra_mw_t_plus_1 given!
+    y = np.zeros(8, dtype=np.float32)
+    p_on = np.full(8, 0.50, dtype=np.float32)
+    p_off = np.zeros(8, dtype=np.float32)
+
+    # Entity 1: true_gnra_t+1 = 6.0 MW => 3.0 MWh captured, 2.0 MWh penalty (sum == 5.0 MWh)
+    oracle.step(x, y, p_on, true_gnra_mw_t_plus_1=6.0, entity_id="COMPLEX_1")
+    # Entity 2: true_gnra_t+1 = 40.0 MW => capped at 5.0 MWh captured, 0.0 MWh penalty
+    oracle.step(x, y, p_on, true_gnra_mw_t_plus_1=40.0, entity_id="COMPLEX_2")
+    # Entity 1 idle slot
+    oracle.step(x, y, p_off, true_gnra_mw_t_plus_1=0.0, entity_id="COMPLEX_1")
+
+    rep = oracle.to_dict()
+    assert rep["accounting_mode"] == "true_realized_gnra_t_plus_1"
+    assert rep["conservation_verified"] is True
+    assert rep["num_entities_in_fleet"] == 2
+    assert rep["fleet_aggregate_flex_load_mw"] == pytest.approx(20.0)
+    assert rep["captured_curtailment_mwh"] == pytest.approx(8.0)
+    assert rep["false_dispatch_penalty_mwh"] == pytest.approx(2.0)
+    assert rep["captured_curtailment_mwh"] + rep["false_dispatch_penalty_mwh"] == pytest.approx(
+        rep["dispatched_slots"] * 5.0
+    )
+    assert rep["per_complex_normalized"]["net_economic_value_brl"] == pytest.approx(
+        rep["net_economic_value_brl"] / 2.0
+    )
+    assert set(rep["tariff_sensitivity"].keys()) == {"conservative", "baseline", "favorable"}
+    # Conservative: 8*150 - 2*300 = 600; Baseline: 8*180 - 2*240 = 960; Favorable: 8*200 - 2*200 = 1200
+    assert rep["tariff_sensitivity"]["conservative"]["fleet_net_value_brl"] == pytest.approx(600.0)
+    assert rep["tariff_sensitivity"]["baseline"]["fleet_net_value_brl"] == pytest.approx(960.0)
+    assert rep["tariff_sensitivity"]["favorable"]["fleet_net_value_brl"] == pytest.approx(1200.0)
 
 
 def test_publication_figures_and_latex_arxiv_audit_checklist() -> None:
@@ -881,15 +1146,28 @@ def test_publication_figures_and_latex_arxiv_audit_checklist() -> None:
     abs_plain = re.sub(r"\s+", " ", abs_plain).strip()
     assert len(abs_plain) < 1920, f"Abstract exceeds 1,920 chars: {len(abs_plain)}"
 
-    # 5. Polybee 10/10 arXiv Metadata & Verified Number Audit
+    # 5. Polybee 10/10 arXiv Metadata, Verified v1.1.0-rc1 Numbers & CR-03/CR-04/MA-01 Audit
     assert "0009-0004-2730-292X" in tex
     assert "henrique@polybee.ai" in tex
     assert "arXiv:2611.13325" in tex
     assert "10.5281/zenodo.23816665" in tex
     assert "[cs.LG, cs.AI, eess.SY]" in tex
     assert "November 2026" in tex
-    for key_num in ("4,032,432", "98,080", "145,397", "0.0551", "2.74", "72.2", "2950.3", "74.98", "29150866.26"):
-        assert key_num in tex, f"Missing verified headline number in TeX: {key_num}"
+    for key_num in ("4,032,432", "98,080", "145,397", "0.0788", "8.44", "81.1", "199.0", "57.32", "18384332.92"):
+        assert key_num in tex, f"Missing verified v1.1.0-rc1 headline number in TeX: {key_num}"
+    for bib_phrase in (
+        "Bioenergetically-Gated Active Inference",
+        "Mistake gating leads to energy and memory efficient continual learning",
+        "Metaplasticity as adaptive gradient preconditioning for incremental learning",
+        "OneNet: Enhancing Time Series Forecasting Models under Concept Drift",
+        "Proactive Model Adaptation Against Concept Drift",
+        "Learning to Extrapolate and Adjust",
+        "Beyond Uniform Updates",
+    ):
+        assert bib_phrase in tex, f"Missing verified CR-03 reference phrase: {bib_phrase}"
+    assert "TDP-scaled CPU-time energy proxy" in tex
+    assert "cet\\_sptrans\\_calibrated\\_corridor\\_twin" in tex
+    assert "NOT live empirical telemetry" in tex
     for tab_lbl in (
         "tab:h3_baselines",
         "tab:h3_ablations",

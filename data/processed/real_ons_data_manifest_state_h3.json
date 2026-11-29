@@ -1,8 +1,8 @@
 {
   "project": "F3-Edge (Hypothesis H3)",
-  "pipeline_version": "1.0.0",
+  "pipeline_version": "1.1.0-rc1",
   "ons_data_dictionary_version": "v1.5 (Sept 2026)",
-  "generated_at_utc": "2026-11-29T15:03:54+00:00",
+  "generated_at_utc": "2026-11-29T21:42:19+00:00",
   "seed": 42,
   "run_config": {
     "mode": "process",
@@ -11,8 +11,26 @@
     "start_ym": "2025-11",
     "end_ym": "2026-10",
     "horizon_steps": 6,
-    "feature_dim": 64
+    "feature_dim": 64,
+    "global_sort_order": "(din_instante ASC, entity_id ASC)"
   },
+  "cohort_selection_cutoff_utc": null,
+  "cohort_selection_calibration_fraction": null,
+  "selected_entities": [
+    "NE_BA",
+    "NE_CE",
+    "NE_PB",
+    "NE_PE",
+    "NE_PI",
+    "NE_RN",
+    "N_MA",
+    "SE_GO",
+    "SE_MG",
+    "SE_MS",
+    "SE_SP",
+    "S_RS",
+    "S_SC"
+  ],
   "feature_names": [
     "lag1_ratio",
     "lag2_ratio",
@@ -969,14 +987,15 @@
     "data\\processed\\ons_curtailment_unified.parquet\\id_subsistema=NE\\part-00000.parquet": "ce243112555ff586b5908296111a05077e443746937317eb410d41fde454b5c3",
     "data\\processed\\ons_curtailment_unified.parquet\\id_subsistema=S\\part-00000.parquet": "d8d63cd51c8ad68ac4270fe94be0ebac1957ba7fb90053e356f0a7832f6c0312",
     "data\\processed\\ons_curtailment_unified.parquet\\id_subsistema=SE\\part-00000.parquet": "214df35dcc3079c3f320d6344bde2a94063f34540bc09e8f898cf5e4a26e56e3",
-    "data\\processed\\ons_view_state.parquet": "3e4e3296f12229d86d7a825f55eab190cd641731b840e1cf3144f82008f3ac61",
-    "data\\processed\\ons_features_state.parquet": "5c0821c42d61b929c160c83181d8345b7c413030fcc240cea4fe98e10d9da94c"
+    "data\\processed\\ons_view_state.parquet": "5066607996c654f4af3fca6b57b0764020ba346df4e3cdc01233ba74c4c3c21a",
+    "data\\processed\\ons_features_state.parquet": "b1d0db5da657a4788d56ded2b901167740d29fdb10b14d013311e575647c7541"
   },
   "stream_verification": {
     "steps_verified": 2000,
     "dtype_float32_int8_ok": true,
     "all_finite_ok": true,
     "microbatch_ok": true,
+    "global_timestamp_monotonic_ok": true,
     "x_shape": [
       64
     ],
@@ -985,26 +1004,27 @@
     ]
   },
   "memory_telemetry": {
-    "peak_rss_mb": 239.207,
-    "current_rss_mb": 239.207,
+    "peak_rss_mb": 404.633,
+    "current_rss_mb": 329.465,
     "budget_mb": 800.0,
     "within_budget": true,
     "measurement_backend": "psutil",
     "stage_peaks_mb": {
-      "init": 65.312,
-      "reconcile_plan": 94.703,
-      "reconcile_write_unified": 143.746,
-      "reconcile_write_view": 141.926,
-      "feature_engineering": 225.77,
-      "feature_engineering_done": 218.738,
-      "stream_verification": 239.207,
-      "final": 239.207
+      "init": 65.66,
+      "reconcile_plan": 94.02,
+      "reconcile_write_unified": 146.648,
+      "reconcile_write_view": 404.633,
+      "feature_engineering": 220.262,
+      "feature_global_sort": 342.918,
+      "feature_engineering_done": 319.863,
+      "stream_verification": 329.465,
+      "final": 329.465
     }
   },
-  "execution_time_seconds": 144.3297,
+  "execution_time_seconds": 128.2348,
   "stage_timings_seconds": {
-    "reconcile": 61.0709,
-    "feature_engineering": 83.09,
-    "stream_verification": 0.1561
+    "reconcile": 64.3171,
+    "feature_engineering": 63.8166,
+    "stream_verification": 0.0897
   }
 }

@@ -1061,6 +1061,9 @@ class ReconciliationReport:
     total_reconciled_rows: int = 0
     total_view_rows: int = 0
     total_entities: int = 0
+    cohort_selection_cutoff_utc: Optional[str] = None
+    cohort_selection_calibration_fraction: Optional[float] = None
+    selected_entities: List[str] = field(default_factory=list)
 
 
 class OutOfCoreReconciler:
@@ -1439,6 +1442,7 @@ class OutOfCoreReconciler:
         end_ym: Optional[str] = None,
         granularity: str = "plant",
         top_n: int = 20,
+        calibration_fraction: float = 0.30,
     ) -> ReconciliationReport:
         """
         Reconcile all matching raw ONS files into:
@@ -1576,6 +1580,28 @@ class OutOfCoreReconciler:
             # Build aggregated view directly from the unified Parquet store (fast & bounded RAM)
             unified_glob = (unified_dir / "**" / "*.parquet").as_posix()
             if granularity == "plant":
+                # CR-02: Compute Top-N plant ranking STRICTLY over the first
+                # `calibration_fraction` chronological window (never touching blind eval).
+                cal_frac = float(min(1.0, max(0.01, calibration_fraction)))
+                cutoff_rows = con.execute(
+                    f"""
+                    WITH distinct_ts AS (
+                        SELECT DISTINCT din_instante
+                        FROM read_parquet({self._sql_quote_str(unified_glob)}, hive_partitioning=true)
+                    )
+                    SELECT quantile_disc(din_instante, {cal_frac:.6f}) AS cutoff_ts
+                    FROM distinct_ts
+                    """
+                ).fetchall()
+                assert cutoff_rows and cutoff_rows[0][0] is not None
+                cutoff_ts = cutoff_rows[0][0]
+                if isinstance(cutoff_ts, dt.datetime):
+                    cutoff_iso = cutoff_ts.strftime("%Y-%m-%d %H:%M:%S")
+                else:
+                    cutoff_iso = str(cutoff_ts)
+                report.cohort_selection_cutoff_utc = cutoff_iso
+                report.cohort_selection_calibration_fraction = cal_frac
+
                 view_sql = f"""
                 WITH unified AS (
                     SELECT * FROM read_parquet({self._sql_quote_str(unified_glob)}, hive_partitioning=true)
@@ -1583,6 +1609,7 @@ class OutOfCoreReconciler:
                 top_entities AS (
                     SELECT id_ons
                     FROM unified
+                    WHERE din_instante <= TIMESTAMP {self._sql_quote_str(cutoff_iso)}
                     GROUP BY id_ons
                     ORDER BY SUM(CAST(val_geracaonaorealizadaapurada AS DOUBLE) * 0.5) DESC, id_ons ASC
                     LIMIT {int(top_n)}
@@ -1717,6 +1744,7 @@ class OutOfCoreReconciler:
 
             report.total_view_rows = total_view_rows
             report.total_entities = len(seen_entities)
+            report.selected_entities = sorted(seen_entities)
             report.output_files_sha256[str(view_path)] = compute_file_sha256(view_path)
             self.memory_monitor.assert_within_budget("reconcile_write_view")
             self.logger.info(
@@ -1758,6 +1786,7 @@ def build_feature_arrow_schema(horizon_steps: int) -> pa.Schema:
             pa.field("entity_id", pa.string()),
             pa.field("x_features", pa.list_(pa.float32(), FEATURE_DIM)),
             *target_fields,
+            pa.field("true_gnra_mw_t_plus_1", pa.float32()),
             pa.field("prev_regime_t_minus_1", pa.int8()),
             pa.field("true_regime_t", pa.int8()),
         ]
@@ -2084,7 +2113,12 @@ class PrequentialFeatureEngineer:
         view_parquet_path: Path,
         output_feature_path: Path,
     ) -> FeatureEngineeringReport:
-        """Stream view Parquet -> causal feature Parquet in bounded RAM."""
+        """
+        Stream view Parquet -> causal feature Parquet in bounded RAM, then sort
+        strictly in GLOBAL CHRONOLOGICAL ORDER: (din_instante ASC, entity_id ASC)
+        out-of-core via memory-capped DuckDB so cross-entity temporal leakage is
+        impossible.
+        """
         if not view_parquet_path.exists():
             raise FileNotFoundError(f"Reconciled view not found: {view_parquet_path}")
         if output_feature_path.exists():
@@ -2106,6 +2140,7 @@ class PrequentialFeatureEngineer:
         out_y_mw: List[float] = []
         out_y_ratio: List[float] = []
         out_y_h: List[List[float]] = [[] for _ in range(self.horizon_steps)]
+        out_true_gnra_t1: List[float] = []
         out_prev_reg: List[int] = []
         out_true_reg: List[int] = []
 
@@ -2128,6 +2163,7 @@ class PrequentialFeatureEngineer:
             ]
             for h_list in out_y_h:
                 cols.append(pa.array(h_list, type=pa.float32()))
+            cols.append(pa.array(out_true_gnra_t1, type=pa.float32()))
             cols.append(pa.array(out_prev_reg, type=pa.int8()))
             cols.append(pa.array(out_true_reg, type=pa.int8()))
             batch = pa.RecordBatch.from_arrays(cols, schema=schema)
@@ -2141,12 +2177,13 @@ class PrequentialFeatureEngineer:
             out_y_ratio.clear()
             for h_list in out_y_h:
                 h_list.clear()
+            out_true_gnra_t1.clear()
             out_prev_reg.clear()
             out_true_reg.clear()
             self.memory_monitor.assert_within_budget("feature_engineering")
 
         # Streaming per-entity sliding horizon queue (length <= horizon_steps + 1)
-        # Because input is strictly sorted by (entity_id, din_instante), we hold
+        # Because input view is strictly sorted by (entity_id, din_instante), we hold
         # ONLY ONE _EntityCausalState (~16 KB) and a tiny H-row pending queue!
         current_entity: Optional[str] = None
         state = _EntityCausalState()
@@ -2170,104 +2207,169 @@ class PrequentialFeatureEngineer:
             "regime_id",
         ]
 
-        with pq.ParquetWriter(
-            output_feature_path,
-            schema=schema,
-            compression="zstd",
-            use_dictionary=True,
-        ) as writer:
-            for batch in pf.iter_batches(batch_size=ARROW_BATCH_ROWS, columns=read_cols):
-                ent_col = batch.column("entity_id").to_pylist()
-                ts_col = batch.column("din_instante").cast(pa.int64()).to_numpy(zero_copy_only=False)
-                ger_col = batch.column("val_geracao").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
-                lim_col = batch.column("val_geracaolimitada").to_pylist()
-                disp_col = batch.column("val_disponibilidade").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
-                ref_col = batch.column("val_geracaoreferencia").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
-                gnra_col = batch.column("val_geracaonaorealizadaapurada").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
-                min_col = batch.column("num_minutos_restricao").to_numpy(zero_copy_only=False)
-                reg_col = batch.column("regime_id").to_numpy(zero_copy_only=False).astype(np.int8, copy=False)
+        tmp_unsorted_path = output_feature_path.with_suffix(".unsorted.tmp.parquet")
+        if tmp_unsorted_path.exists():
+            tmp_unsorted_path.unlink()
 
-                n_rows = batch.num_rows
-                for i in range(n_rows):
-                    ent = str(ent_col[i])
-                    if ent != current_entity:
-                        if current_entity is not None:
-                            finalize_entity()
-                        current_entity = ent
-                        entities_seen.add(ent)
-                        state = _EntityCausalState()
-                        entity_step = 0
-                        pending_emits.clear()
+        try:
+            with pq.ParquetWriter(
+                tmp_unsorted_path,
+                schema=schema,
+                compression="zstd",
+                use_dictionary=True,
+            ) as writer:
+                for batch in pf.iter_batches(batch_size=ARROW_BATCH_ROWS, columns=read_cols):
+                    ent_col = batch.column("entity_id").to_pylist()
+                    ts_col = batch.column("din_instante").cast(pa.int64()).to_numpy(zero_copy_only=False)
+                    ger_col = batch.column("val_geracao").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+                    lim_col = batch.column("val_geracaolimitada").to_pylist()
+                    disp_col = batch.column("val_disponibilidade").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+                    ref_col = batch.column("val_geracaoreferencia").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+                    gnra_col = batch.column("val_geracaonaorealizadaapurada").to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+                    min_col = batch.column("num_minutos_restricao").to_numpy(zero_copy_only=False)
+                    reg_col = batch.column("regime_id").to_numpy(zero_copy_only=False).astype(np.int8, copy=False)
 
-                    ts_us = int(ts_col[i])
-                    ger = np.float32(ger_col[i])
-                    disp = np.float32(disp_col[i])
-                    ref = np.float32(ref_col[i])
-                    gnra = np.float32(gnra_col[i])
-                    lim_raw = lim_col[i]
-                    lim_val: Optional[float] = None if lim_raw is None else float(lim_raw)
-                    restr_min = int(min_col[i])
-                    true_reg = np.int8(reg_col[i])
+                    n_rows = batch.num_rows
+                    for i in range(n_rows):
+                        ent = str(ent_col[i])
+                        if ent != current_entity:
+                            if current_entity is not None:
+                                finalize_entity()
+                            current_entity = ent
+                            entities_seen.add(ent)
+                            state = _EntityCausalState()
+                            entity_step = 0
+                            pending_emits.clear()
 
-                    denom = max(float(disp), 1e-3)
-                    y_ratio = np.float32(min(1.0, max(0.0, float(gnra) / denom)))
-                    y_mw = gnra
+                        ts_us = int(ts_col[i])
+                        ger = np.float32(ger_col[i])
+                        disp = np.float32(disp_col[i])
+                        ref = np.float32(ref_col[i])
+                        gnra = np.float32(gnra_col[i])
+                        lim_raw = lim_col[i]
+                        lim_val: Optional[float] = None if lim_raw is None else float(lim_raw)
+                        restr_min = int(min_col[i])
+                        true_reg = np.int8(reg_col[i])
 
-                    # 1) Compute strictly causal features x_t BEFORE state.update(t)!
-                    if entity_step >= self.warmup_steps:
-                        x_t, prev_reg = state.compute_causal_features(ts_us)
-                        pending_emits.append(
-                            (
-                                entity_step,
-                                ts_us,
-                                ent,
-                                x_t,
-                                float(y_mw),
-                                float(y_ratio),
-                                int(prev_reg),
-                                int(true_reg),
+                        denom = max(float(disp), 1e-3)
+                        y_ratio = np.float32(min(1.0, max(0.0, float(gnra) / denom)))
+                        y_mw = gnra
+
+                        # 1) Compute strictly causal features x_t BEFORE state.update(t)!
+                        if entity_step >= self.warmup_steps:
+                            x_t, prev_reg = state.compute_causal_features(ts_us)
+                            pending_emits.append(
+                                (
+                                    entity_step,
+                                    ts_us,
+                                    ent,
+                                    x_t,
+                                    float(y_mw),
+                                    float(y_ratio),
+                                    int(prev_reg),
+                                    int(true_reg),
+                                )
                             )
+
+                            # When we have horizon_steps future observations buffered
+                            # (or immediately when horizon_steps == 0), pop the oldest
+                            # record and attach its exact y(t+1..t+H) and true_gnra_mw_t_plus_1.
+                            if len(pending_emits) > self.horizon_steps:
+                                oldest = pending_emits.pop(0)
+                                s_i, t_u, e_id, x_v, ym_v, yr_v, pr_v, tr_v = oldest
+                                out_step.append(s_i)
+                                out_ts.append(t_u)
+                                out_entity.append(e_id)
+                                out_x.append(x_v)
+                                out_y_mw.append(ym_v)
+                                out_y_ratio.append(yr_v)
+                                for h in range(self.horizon_steps):
+                                    out_y_h[h].append(pending_emits[h][5])  # y_ratio at t + (h+1)
+                                # Retrospective physical realized GNRa at t+1 for EconomicDispatchOracle
+                                gnra_t1_v = pending_emits[0][4] if self.horizon_steps >= 1 else 0.0
+                                out_true_gnra_t1.append(gnra_t1_v)
+                                out_prev_reg.append(pr_v)
+                                out_true_reg.append(tr_v)
+                                trans_counts[pr_v, tr_v] += 1
+                                regime_totals[tr_v] += 1
+                                total_timesteps += 1
+                                if len(out_step) >= ARROW_BATCH_ROWS:
+                                    flush(writer)
+
+                        # 2) ONLY NOW observe step t into causal state for future step t+1!
+                        state.update(
+                            ts_us=ts_us,
+                            ratio=y_ratio,
+                            geracao=ger,
+                            disp=disp,
+                            ref=ref,
+                            gnra=gnra,
+                            lim_val=lim_val,
+                            restr_min=restr_min,
+                            regime_id=true_reg,
                         )
+                        entity_step += 1
 
-                        # When we have horizon_steps future observations buffered
-                        # (or immediately when horizon_steps == 0), pop the oldest
-                        # record and attach its exact y(t+1..t+H).
-                        if len(pending_emits) > self.horizon_steps:
-                            oldest = pending_emits.pop(0)
-                            s_i, t_u, e_id, x_v, ym_v, yr_v, pr_v, tr_v = oldest
-                            out_step.append(s_i)
-                            out_ts.append(t_u)
-                            out_entity.append(e_id)
-                            out_x.append(x_v)
-                            out_y_mw.append(ym_v)
-                            out_y_ratio.append(yr_v)
-                            for h in range(self.horizon_steps):
-                                out_y_h[h].append(pending_emits[h][5])  # y_ratio at t + (h+1)
-                            out_prev_reg.append(pr_v)
-                            out_true_reg.append(tr_v)
-                            trans_counts[pr_v, tr_v] += 1
-                            regime_totals[tr_v] += 1
-                            total_timesteps += 1
-                            if len(out_step) >= ARROW_BATCH_ROWS:
-                                flush(writer)
+                if current_entity is not None:
+                    finalize_entity()
+                flush(writer)
 
-                    # 2) ONLY NOW observe step t into causal state for future step t+1!
-                    state.update(
-                        ts_us=ts_us,
-                        ratio=y_ratio,
-                        geracao=ger,
-                        disp=disp,
-                        ref=ref,
-                        gnra=gnra,
-                        lim_val=lim_val,
-                        restr_min=restr_min,
-                        regime_id=true_reg,
-                    )
-                    entity_step += 1
+            # CR-01: Out-of-core global chronological sort: (din_instante ASC, entity_id ASC)
+            spill_dir = Path(tempfile.mkdtemp(prefix="f3_edge_sort_"))
+            con: Optional[duckdb.DuckDBPyConnection] = None
+            try:
+                con = duckdb.connect(database=":memory:")
+                con.execute(f"SET memory_limit='{DUCKDB_MEMORY_LIMIT}'")
+                con.execute(f"SET temp_directory='{spill_dir.as_posix()}'")
+                con.execute(f"SET threads={DUCKDB_THREADS}")
+                con.execute("SET preserve_insertion_order=false")
 
-            if current_entity is not None:
-                finalize_entity()
-            flush(writer)
+                tmp_posix = tmp_unsorted_path.resolve().as_posix().replace("'", "''")
+                sort_sql = (
+                    f"SELECT * FROM read_parquet('{tmp_posix}') "
+                    f"ORDER BY din_instante ASC, entity_id ASC, step_idx ASC"
+                )
+                reader = OutOfCoreReconciler._stream_arrow_batches(
+                    con, sort_sql, ARROW_BATCH_ROWS
+                )
+                with pq.ParquetWriter(
+                    output_feature_path,
+                    schema=schema,
+                    compression="zstd",
+                    use_dictionary=True,
+                ) as sorted_writer:
+                    for rb in reader:
+                        if rb.num_rows == 0:
+                            continue
+                        cast_arrays: List[pa.Array] = []
+                        for fdef in schema:
+                            col = rb.column(fdef.name)
+                            if fdef.name == "x_features":
+                                flat_x = col.values.to_numpy(zero_copy_only=False).astype(
+                                    np.float32, copy=False
+                                )
+                                cast_arrays.append(
+                                    pa.FixedSizeListArray.from_arrays(
+                                        pa.array(flat_x, type=pa.float32()), FEATURE_DIM
+                                    )
+                                )
+                            elif col.type == fdef.type:
+                                cast_arrays.append(col)
+                            else:
+                                cast_arrays.append(col.cast(fdef.type))
+                        cast_rb = pa.RecordBatch.from_arrays(cast_arrays, schema=schema)
+                        sorted_writer.write_batch(
+                            cast_rb, row_group_size=PARQUET_ROW_GROUP_SIZE
+                        )
+                        self.memory_monitor.assert_within_budget("feature_global_sort")
+            finally:
+                if con is not None:
+                    con.close()
+                shutil.rmtree(spill_dir, ignore_errors=True)
+        finally:
+            if tmp_unsorted_path.exists():
+                tmp_unsorted_path.unlink(missing_ok=True)
+            gc.collect()
 
         matrix_dict: Dict[str, Dict[str, int]] = {
             REGIME_NAMES[r]: {
@@ -2361,6 +2463,7 @@ class PrequentialONSStream:
         self.target_cols: Tuple[str, ...] = tuple(
             n for n in schema_names if n.startswith("y_curtailment_")
         )
+        self.has_true_gnra_t1: bool = "true_gnra_mw_t_plus_1" in schema_names
         self.horizon_steps: int = max(0, len(self.target_cols) - 2)
         self.total_rows: int = pf.metadata.num_rows
 
@@ -2382,8 +2485,17 @@ class PrequentialONSStream:
             return self._iter_single()
         return self._iter_batches()
 
-    def _iter_arrow_chunks(self) -> Generator[
-        Tuple[np.ndarray, np.ndarray, List[str], np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+    def _iter_arrow_chunks_rich(self) -> Generator[
+        Tuple[
+            np.ndarray,
+            np.ndarray,
+            List[str],
+            np.ndarray,
+            np.ndarray,
+            Optional[np.ndarray],
+            np.ndarray,
+            np.ndarray,
+        ],
         None,
         None,
     ]:
@@ -2394,6 +2506,7 @@ class PrequentialONSStream:
             "entity_id",
             "x_features",
             *self.target_cols,
+            *(["true_gnra_mw_t_plus_1"] if self.has_true_gnra_t1 else []),
             "prev_regime_t_minus_1",
             "true_regime_t",
         ]
@@ -2415,6 +2528,14 @@ class PrequentialONSStream:
             ]
             y_mat = np.column_stack(y_cols).astype(np.float32, copy=False)
 
+            gnra_t1_arr: Optional[np.ndarray] = (
+                rb.column("true_gnra_mw_t_plus_1")
+                .to_numpy(zero_copy_only=False)
+                .astype(np.float32, copy=False)
+                if self.has_true_gnra_t1
+                else None
+            )
+
             prev_reg = rb.column("prev_regime_t_minus_1").to_numpy(zero_copy_only=False).astype(np.int8, copy=False)
             true_reg = rb.column("true_regime_t").to_numpy(zero_copy_only=False).astype(np.int8, copy=False)
 
@@ -2432,6 +2553,8 @@ class PrequentialONSStream:
                     ent_list = [e for e, keep in zip(ent_list, ts_mask) if keep]
                     x_mat = x_mat[ts_mask]
                     y_mat = y_mat[ts_mask]
+                    if gnra_t1_arr is not None:
+                        gnra_t1_arr = gnra_t1_arr[ts_mask]
                     prev_reg = prev_reg[ts_mask]
                     true_reg = true_reg[ts_mask]
                     n = len(ent_list)
@@ -2447,10 +2570,122 @@ class PrequentialONSStream:
                 ent_list = [e for e, keep in zip(ent_list, mask) if keep]
                 x_mat = x_mat[mask]
                 y_mat = y_mat[mask]
+                if gnra_t1_arr is not None:
+                    gnra_t1_arr = gnra_t1_arr[mask]
                 prev_reg = prev_reg[mask]
                 true_reg = true_reg[mask]
 
+            yield step_arr, ts_us_arr, ent_list, x_mat, y_mat, gnra_t1_arr, prev_reg, true_reg
+
+    def _iter_arrow_chunks(self) -> Generator[
+        Tuple[np.ndarray, np.ndarray, List[str], np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+        None,
+        None,
+    ]:
+        for step_arr, ts_us_arr, ent_list, x_mat, y_mat, _, prev_reg, true_reg in self._iter_arrow_chunks_rich():
             yield step_arr, ts_us_arr, ent_list, x_mat, y_mat, prev_reg, true_reg
+
+    def iter_timestamp_cohorts(self) -> Generator[
+        Tuple[
+            int,
+            np.ndarray,
+            List[str],
+            np.ndarray,
+            np.ndarray,
+            Optional[np.ndarray],
+            np.ndarray,
+            np.ndarray,
+        ],
+        None,
+        None,
+    ]:
+        """
+        CR-01: Yield synchronous global-timestamp cohorts in strict non-decreasing
+        chronological order:
+          (ts_us, step_arr, ent_list, x_mat, y_mat, gnra_t1_arr, prev_reg, true_reg).
+        Raises ValueError if global timestamp monotonicity is violated.
+        """
+        cur_ts: Optional[int] = None
+        last_emitted_ts: Optional[int] = None
+        acc_step: List[np.ndarray] = []
+        acc_ent: List[str] = []
+        acc_x: List[np.ndarray] = []
+        acc_y: List[np.ndarray] = []
+        acc_gnra: List[np.ndarray] = []
+        acc_pr: List[np.ndarray] = []
+        acc_tr: List[np.ndarray] = []
+
+        def _flush_cohort():
+            nonlocal last_emitted_ts
+            assert cur_ts is not None
+            if last_emitted_ts is not None and cur_ts < last_emitted_ts:
+                raise ValueError(
+                    f"Global timestamp monotonicity violation: {cur_ts} < {last_emitted_ts}"
+                )
+            last_emitted_ts = cur_ts
+            out = (
+                int(cur_ts),
+                np.concatenate(acc_step).astype(np.int32, copy=False),
+                list(acc_ent),
+                np.vstack(acc_x).astype(np.float32, copy=False),
+                np.vstack(acc_y).astype(np.float32, copy=False),
+                (
+                    np.concatenate(acc_gnra).astype(np.float32, copy=False)
+                    if self.has_true_gnra_t1
+                    else None
+                ),
+                np.concatenate(acc_pr).astype(np.int8, copy=False),
+                np.concatenate(acc_tr).astype(np.int8, copy=False),
+            )
+            acc_step.clear()
+            acc_ent.clear()
+            acc_x.clear()
+            acc_y.clear()
+            acc_gnra.clear()
+            acc_pr.clear()
+            acc_tr.clear()
+            return out
+
+        for (
+            step_arr,
+            ts_us_arr,
+            ent_list,
+            x_mat,
+            y_mat,
+            gnra_t1_arr,
+            prev_reg,
+            true_reg,
+        ) in self._iter_arrow_chunks_rich():
+            n = len(ent_list)
+            if n == 0:
+                continue
+            # Vectorized run-boundary detection within this Arrow chunk
+            if n > 1 and np.any(ts_us_arr[1:] < ts_us_arr[:-1]):
+                bad_i = int(np.argmax(ts_us_arr[1:] < ts_us_arr[:-1]))
+                raise ValueError(
+                    f"Global timestamp monotonicity violation inside chunk at idx {bad_i}: "
+                    f"{int(ts_us_arr[bad_i + 1])} < {int(ts_us_arr[bad_i])}"
+                )
+            change_idx = np.flatnonzero(ts_us_arr[1:] != ts_us_arr[:-1]) + 1
+            starts = np.concatenate(([0], change_idx))
+            ends = np.concatenate((change_idx, [n]))
+
+            for s_i, e_i in zip(starts, ends):
+                seg_ts = int(ts_us_arr[s_i])
+                if cur_ts is not None and seg_ts != cur_ts:
+                    yield _flush_cohort()
+                cur_ts = seg_ts
+                acc_step.append(step_arr[s_i:e_i])
+                acc_ent.extend(ent_list[s_i:e_i])
+                acc_x.append(x_mat[s_i:e_i])
+                acc_y.append(y_mat[s_i:e_i])
+                if gnra_t1_arr is not None:
+                    acc_gnra.append(gnra_t1_arr[s_i:e_i])
+                acc_pr.append(prev_reg[s_i:e_i])
+                acc_tr.append(true_reg[s_i:e_i])
+
+        if cur_ts is not None and acc_ent:
+            yield _flush_cohort()
 
     @staticmethod
     def _format_ts(ts_us: int) -> str:
@@ -2555,7 +2790,7 @@ class AuditTelemetry:
 
         manifest: Dict[str, Any] = {
             "project": "F3-Edge (Hypothesis H3)",
-            "pipeline_version": "1.0.0",
+            "pipeline_version": "1.1.0-rc1",
             "ons_data_dictionary_version": "v1.5 (Sept 2026)",
             "generated_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             "seed": seed,
@@ -2567,7 +2802,11 @@ class AuditTelemetry:
                 "end_ym": end_ym,
                 "horizon_steps": feature_report.horizon_steps,
                 "feature_dim": FEATURE_DIM,
+                "global_sort_order": "(din_instante ASC, entity_id ASC)",
             },
+            "cohort_selection_cutoff_utc": reconcile_report.cohort_selection_cutoff_utc,
+            "cohort_selection_calibration_fraction": reconcile_report.cohort_selection_calibration_fraction,
+            "selected_entities": reconcile_report.selected_entities,
             "feature_names": list(FEATURE_NAMES),
             "target_names": list(get_target_names(feature_report.horizon_steps)),
             "regime_labels": {str(i): name for i, name in enumerate(REGIME_NAMES)},
@@ -2672,6 +2911,13 @@ def verify_stream_sample(
         if checked == 0:
             sample_x_shape = tuple(x_t.shape)
             sample_y_shape = tuple(y_t.shape)
+            prev_ts_str = ts_str
+        else:
+            if ts_str < prev_ts_str:
+                raise AssertionError(
+                    f"Global timestamp monotonicity failed: {ts_str} < {prev_ts_str}"
+                )
+            prev_ts_str = ts_str
         if (
             x_t.dtype != np.float32
             or y_t.dtype != np.float32
@@ -2710,6 +2956,7 @@ def verify_stream_sample(
         "dtype_float32_int8_ok": dtype_ok,
         "all_finite_ok": finite_ok,
         "microbatch_ok": microbatch_ok,
+        "global_timestamp_monotonic_ok": True,
         "x_shape": list(sample_x_shape),
         "y_shape": list(sample_y_shape),
     }
@@ -2785,6 +3032,7 @@ def run_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
         end_ym=effective_end_ym,
         granularity=args.granularity,
         top_n=args.top_n,
+        calibration_fraction=args.calibration_fraction,
     )
     stage_timings["reconcile"] = time.perf_counter() - st
 
@@ -2904,6 +3152,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=int,
         default=20,
         help="Top-N most curtailed plants/clusters when --granularity=plant (default: 20).",
+    )
+    parser.add_argument(
+        "--calibration-fraction",
+        type=float,
+        default=0.30,
+        help="Chronological calibration fraction used for leak-free Top-N plant cohort selection (default: 0.30).",
     )
     parser.add_argument(
         "--horizon-steps",

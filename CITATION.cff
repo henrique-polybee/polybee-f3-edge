@@ -1,8 +1,8 @@
 cff-version: 1.2.0
-title: "F3-Edge: Zero-Replay Bioenergetic Continual Forecasting for Non-Stationary Renewable Curtailment and Edge Infrastructure"
+title: "F3-Edge: Zero-Replay Bioenergetic Continual Forecasting for Non-Stationary Renewable Curtailment with a Synthetic Urban Mobility Stress Test"
 message: "If you use this software, benchmark pipeline, or preprint in your research, please cite it using the metadata below."
 type: software
-version: "1.0.0"
+version: "1.1.0-rc1"
 date-released: "2026-11-29"
 license: MIT
 repository-code: "https://github.com/henrique-polybee/polybee-f3-edge"
@@ -15,30 +15,34 @@ authors:
     email: "henrique@polybee.ai"
 keywords:
   - continual learning
-  - non-stationary time-series forecasting
+  - online time-series forecasting
   - edge AI
   - bioenergetic plasticity
   - metabolic optimization
   - renewable energy curtailment
   - ONS Brazil
   - REDATA Law 15.504/2026
-  - urban mobility telemetry
+  - delayed feedback
   - zero-replay continual learning
 abstract: >-
-  F3-Edge (Hypothesis H3) migrates F3-Metabolic-Optim from discrete continual
-  classification to task-free, delayed-feedback multi-horizon continuous regression
-  with zero replay buffer and only 3,632 float32 parameters (14.5 KB, <215 MB peak RSS).
-  Evaluated chronologically across 3 deterministic seeds on 4,032,432 real Brazilian ONS
-  Constrained-off records (98,080 plant-level and 145,397 state-level blind steps) and
-  46,080 steps of São Paulo SPTrans bus corridor telemetry, F3-Metabolic-Optim avoids
-  72.2%–78.8% of gradient updates, cuts cumulative plasticity cost M1 by 97.0%–97.7%
-  versus Online-Adam, holds backward transfer forgetting to 2.15%–4.15%, outperforms
-  500-slot Experience Replay on ONS at 4.4x lower CPU energy, and captures R$ 29.15M
-  (74.98% of Perfect-Foresight Oracle value) in a 10 MW REDATA Law 15.504/2026
-  economic dispatch simulation.
+  F3-Edge (Hypothesis H3, v1.1.0-rc1) evaluates F3-Metabolic-Optim on task-free,
+  delayed-feedback multi-horizon continuous regression with zero replay buffer,
+  3,632 float32 parameters (14.5 KB; 212.86 KB total learner state, 211.06 MB
+  peak RSS), global chronological synchronous-cohort execution, calibration-only
+  plant selection, and a 6-step purged temporal embargo. Evaluated across 3 seeds
+  on 4,032,432 real Brazilian ONS Constrained-off records (98,080 plant-level and
+  145,397 state-level blind steps) plus a supplementary synthetic urban mobility
+  stress test parameterized by São Paulo (SPTrans/CET-SP) bus-corridor operational
+  characteristics (32,256 blind steps, trained from scratch), F3-Metabolic-Optim
+  passes predefined Frugality and Zero-Replay Stability gates (81.1%-86.4% avoided
+  updates, 83.1%-97.4% M1 reduction vs. calibrated Online-Adam, 5.10%-9.94%
+  regime-revisit forgetting RRF+) and achieves the highest illustrative REDATA
+  dispatch net value among all learned models (R$ 18.38M across 8x10 MW complexes,
+  57.32% of oracle), while honestly reporting Gate 3 (Predictive Parity) as NO-GO
+  relative to fairly tuned Experience-Replay-500 and Naive-Persistence.
 references:
   - type: article
-    title: "F3-AGI v4.0: Bioenergetic Homeostatic Plasticity and Scale-Invariant Metaplasticity for Zero-Replay Continual Learning"
+    title: "F3-AGI v4.0: Bioenergetically-Gated Active Inference, Metaplastic Preconditioning, and Residual Program Synthesis for Sample-Efficient Abstract Reasoning"
     authors:
       - family-names: Oliveira
         given-names: Henrique
