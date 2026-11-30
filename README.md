@@ -1,6 +1,6 @@
 <div align="center">
 
-# F3-Edge (Hypothesis H3) — `v1.1.0-rc2`
+# F3-Edge (Hypothesis H3) — `v1.1.0`
 
 ### Zero-Replay Bioenergetic Continual Forecasting for Non-Stationary Renewable Curtailment with a Synthetic Urban Mobility Stress Test
 
@@ -11,9 +11,10 @@
 [![Model Footprint](https://img.shields.io/badge/Model-3%2C632%20params%20(14.53%20KB%20%7C%20276.4%20KB%20state)-009E73.svg)](#architecture-overview)
 [![Tests](https://img.shields.io/badge/Tests-41%2F41%20Passing-2EA44F.svg)](#verification-and-tests)
 [![Predecessor: F3-AGI v4.0](https://img.shields.io/badge/F3--AGI%20v4.0-arXiv%3A2611.13325-B31B1B.svg)](https://arxiv.org/abs/2611.13325)
+[![F3-Edge software DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24668743.svg)](https://doi.org/10.5281/zenodo.24668743)
 [![Predecessor DOI](https://img.shields.io/badge/Zenodo-10.5281%2Fzenodo.23816665-1682D4.svg)](https://doi.org/10.5281/zenodo.23816665)
 
-*Part of the Polybee F3 Bioenergetic Continual Learning Research Series: [F3-AGI v4.0](https://github.com/henrique-polybee/f3-agi-v4) · [F3-Swarm](https://github.com/henrique-polybee/polybee-f3-swarm) · **F3-Edge (`v1.1.0-rc2`, branch `scientific-revision-v1.1`)***
+*Part of the Polybee F3 Bioenergetic Continual Learning Research Series: [F3-AGI v4.0](https://github.com/henrique-polybee/f3-agi-v4) · [F3-Swarm](https://github.com/henrique-polybee/polybee-f3-swarm) · **[F3-Edge (`v1.1.0`)](https://github.com/henrique-polybee/polybee-f3-edge/releases/tag/v1.1.0)***
 
 </div>
 
@@ -21,8 +22,8 @@
 
 ## Final Scientific Acceptance Gate (`v1.1.0-rc2`)
 
-Following two rounds of independent pre-submission scientific peer review on branch `scientific-revision-v1.1`, **`v1.1.0-rc2`** resolves every critical (`CR-01`–`CR-05`), major (`MA-01`–`MA-09`), and final acceptance-gate (`RC-01`–`RC-06`) verification item:
-- **`RC-01` Unified Temporal Cutoff:** Cohort selection (`cohort_selection_cutoff_utc = 2026-02-18 08:00:00 UTC`) now strictly equals the runner's purged calibration end timestamp (`calibration_end_utc < purged_embargo_start_utc = 08:30 UTC < eval_start_utc = 11:00 UTC`), preserving the exact Top-12 plant ranking and bit-for-bit ONS Parquet SHA-256 invariance.
+Following two rounds of internal AI-assisted pre-submission scientific auditing on branch `scientific-revision-v1.1`, **`v1.1.0-rc2`** resolves every critical (`CR-01`–`CR-05`), major (`MA-01`–`MA-09`), and final acceptance-gate (`RC-01`–`RC-06`) verification item:
+- **`RC-01` Temporal cutoffs:** The ONS plant-level cohort selection query includes the 08:00 UTC slot on 18 February 2026. Model calibration uses timestamps before 08:00 UTC (last slot 07:30 UTC), the embargo covers 08:00–10:30 UTC, and blind evaluation starts at 11:00 UTC. A follow-up audit using SHA-256-verified ONS inputs found identical Top-8 membership and Top-12 ordering at the 07:30 and 08:00 cutoffs.
 - **`RC-02` Physical Horizon Spacing Audit:** DuckDB `LEAD(din_instante, h)` gap protection and auditing confirm `0` misaligned physical horizon rows across all `140,104` plant rows and `207,701` state rows (`0` across `46,032` inner mobility rows).
 - **`RC-03` Statistical Rigor & Seed-137 Disclosure:** Reports descriptive per-seed 95% daily-block bootstrap ranges ($B_{\text{days}} = 256$ calendar-day blocks of 1 day each, $1{,}000$ resamples), avoids claiming formal equivalence from overlapping intervals, and transparently discloses that ONS State-Level Gate 2 passes on the 3-seed mean ($\text{RRF}_+ = 9.94 \pm 3.35\% \le 10\%$) while individual Seed 137 recorded $13.81\%$ (Seed 42: $7.92\%$, Seed 2027: $8.10\%$).
 - **`RC-04` Complete 5-Tier Live `.nbytes` Memory Accounting:** Separates trainable model parameters (**14,528 B / 14.53 KB / 14.19 KiB**) from complete persistent numeric learner state (**276,406 B / 276.41 KB / 269.93 KiB** for $E=8$; **285,196 B / 285.20 KB / 278.51 KiB** for $E=13$ states), temporary cohort working buffers (`~128 KiB`), Python overhead, and measured process Peak RSS (`211.06 MB` ONS / `178.50 MB` Mobility).
@@ -238,21 +239,25 @@ Verifies **41/41** automated tests covering ONS v1.5 `NULL` vs. `0.0 MW` semanti
 
 ## Declaration of AI-Assisted Research and Engineering Tooling
 
-In accordance with arXiv moderation and scientific transparency policies, the author explicitly discloses that AI coding, orchestration, and scientific auditing assistants (Google Gemini, Antigravity App v2, and OpenAI ChatGPT deep-review auditing) were used under the author's direct supervision for pipeline implementation, automated causal regression testing, methodological auditing, and manuscript preparation. The human author (Henrique Oliveira) independently verified all code, empirical ONS datasets, mathematical derivations, cryptographic checksums, and scientific claims, and takes full responsibility for the content of this work.
+In accordance with arXiv moderation and scientific transparency policies, the author explicitly discloses that AI coding, orchestration, and scientific auditing assistants (Google Gemini, Antigravity App v2, and OpenAI ChatGPT deep-review auditing) were used under the author's direct supervision for pipeline implementation, automated causal regression testing, methodological auditing, and manuscript preparation. Henrique Oliveira takes responsibility for the content of this work.
 
 ---
 
 ## Citation
 
+Cite [the versioned F3-Edge software on Zenodo](https://doi.org/10.5281/zenodo.24668743). The [concept DOI](https://doi.org/10.5281/zenodo.24668742) covers all versions. The F3-AGI [preprint](https://doi.org/10.48550/arXiv.2611.13325) and [software](https://doi.org/10.5281/zenodo.23816665) are predecessor works.
+
+This citation update was made on main after the [v1.1.0 release](https://github.com/henrique-polybee/polybee-f3-edge/releases/tag/v1.1.0). The frozen archive includes files labeled `1.1.0-rc2` from the internal audit.
+
 ```bibtex
-@article{oliveira2026f3edge,
-  title   = {F3-Edge: Zero-Replay Bioenergetic Continual Forecasting for Non-Stationary Renewable Curtailment with a Synthetic Urban Mobility Stress Test},
-  author  = {Oliveira, Henrique},
-  journal = {Polybee AI Research Preprint (cs.LG, cs.AI, eess.SY)},
-  year    = {2026},
-  month   = nov,
-  url     = {https://github.com/henrique-polybee/polybee-f3-edge},
-  note    = {Hypothesis H3 (v1.1.0-rc2). Predecessor: F3-AGI v4.0 (arXiv:2611.13325, DOI: 10.5281/zenodo.23816665)}
+@software{oliveira2026f3edge,
+  title     = {F3-Edge: Zero-Replay Bioenergetic Continual Forecasting for Non-Stationary Renewable Curtailment with a Synthetic Urban Mobility Stress Test},
+  author    = {Oliveira, Henrique},
+  publisher = {Zenodo},
+  year      = {2026},
+  version   = {1.1.0},
+  doi       = {10.5281/zenodo.24668743},
+  url       = {https://doi.org/10.5281/zenodo.24668743}
 }
 ```
 
