@@ -1146,15 +1146,55 @@ def test_publication_figures_and_latex_arxiv_audit_checklist() -> None:
     abs_plain = re.sub(r"\s+", " ", abs_plain).strip()
     assert len(abs_plain) < 1920, f"Abstract exceeds 1,920 chars: {len(abs_plain)}"
 
-    # 5. Polybee 10/10 arXiv Metadata, Verified v1.1.0-rc1 Numbers & CR-03/CR-04/MA-01 Audit
+    # 5. Polybee 10/10 arXiv Metadata, Verified v1.1.0-rc2 Numbers & RC-01..RC-06 Audit
     assert "0009-0004-2730-292X" in tex
     assert "henrique@polybee.ai" in tex
     assert "arXiv:2611.13325" in tex
     assert "10.5281/zenodo.23816665" in tex
     assert "[cs.LG, cs.AI, eess.SY]" in tex
     assert "November 2026" in tex
-    for key_num in ("4,032,432", "98,080", "145,397", "0.0788", "8.44", "81.1", "199.0", "57.32", "18384332.92"):
-        assert key_num in tex, f"Missing verified v1.1.0-rc1 headline number in TeX: {key_num}"
+    assert "v1.1.0-rc2" in tex
+
+    # Verify zero forbidden non-portable packages for arXiv pdflatex
+    for bad_pkg in ("\\usepackage{minted}", "\\usepackage{fontspec}", "\\usepackage{luatex}", "\\usepackage{xetex}"):
+        assert bad_pkg not in tex, f"Forbidden non-portable LaTeX package: {bad_pkg}"
+
+    # Verify Algorithm 1 does NOT use figure environment so vector figures are numbered 1..4
+    fig_envs = re.findall(r"\\begin\{figure\*?\}", tex)
+    alg_envs = re.findall(r"\\begin\{algorithm\}", tex)
+    assert len(fig_envs) == 4, f"Expected exactly 4 figure floats (Figs 1..4), got {len(fig_envs)}"
+    assert len(alg_envs) == 1, f"Expected 1 dedicated algorithm float, got {len(alg_envs)}"
+
+    for key_num in ("4,032,432", "98,080", "145,397", "32,264", "0.0788", "8.44", "81.1", "199.0", "57.32", "18.38", "0.1363", "276,406"):
+        assert key_num in tex, f"Missing verified v1.1.0-rc2 headline number in TeX: {key_num}"
+
+    # RC-01..RC-06 required phrases & disclosures
+    for rc_phrase in (
+        "2026-02-18 08:00:00 UTC",
+        "daily-block bootstrap",
+        "Seed 137",
+        "13.81",
+        "retrospective matched-rate mechanistic controls",
+        "low-overhead forward-only surprisal gating",
+        "approximately unit mean gain",
+        "zero-training-update",
+        "Declaration of AI-Assisted Research and Engineering Tooling",
+        "hybrid Persistence + F3",
+    ):
+        assert rc_phrase in tex, f"Missing RC-01..RC-06 required phrase in TeX: {rc_phrase}"
+
+    # RC-03/RC-04/RC-06 deprecated phrases must be completely removed
+    for banned_phrase in (
+        "256-day-block bootstrap",
+        "statistically indistinguishable",
+        "zero-overhead forward-only surprisal gating",
+        "exact unit mean gain",
+        "zero-compute competitor",
+        "217,968",
+        "212.86",
+    ):
+        assert banned_phrase not in tex, f"Deprecated phrase still present in TeX: {banned_phrase}"
+
     for bib_phrase in (
         "Bioenergetically-Gated Active Inference",
         "Mistake gating leads to energy and memory efficient continual learning",
@@ -1174,6 +1214,7 @@ def test_publication_figures_and_latex_arxiv_audit_checklist() -> None:
         "tab:h3_redata_oracle",
         "tab:h3_plant_vs_state",
         "tab:h3_mobility_generalization",
+        "tab:app_mobility_spec",
     ):
         assert tab_lbl in labels, f"Missing table label: {tab_lbl}"
     # Verify pure ASCII outside comments for universal pdflatex safety
@@ -1183,3 +1224,122 @@ def test_publication_figures_and_latex_arxiv_audit_checklist() -> None:
         if any(ord(ch) > 127 for ch in re.sub(r"(?<!\\)%.*", "", line))
     ]
     assert not non_ascii, f"Non-ASCII characters found in TeX body: {non_ascii[:3]}"
+
+
+def test_complete_learner_memory_footprint_matches_live_instance_nbytes() -> None:
+    """
+    RC-04: Recursively inspect `learner.__dict__` on a live F3MetabolicLearner
+    (including CompactResidualForecaster, CausalWelfordScaler, and E=8 / E=13
+    EntityDelayBuffers) and assert every unique np.ndarray attribute's `.nbytes`
+    is accounted for identically in `tier2_persistent_numeric_learner_state_bytes`.
+    """
+    for num_ent in (8, 13):
+        fp = runner.compute_learner_memory_footprint(
+            num_entities=num_ent, process_peak_rss_mb=211.06
+        )
+        learner = runner.F3MetabolicLearner(seed=runner.SEED)
+        for i in range(num_ent):
+            eid = f"E{i:02d}"
+            learner._get_delay_buffer(eid)
+            learner._get_entity_atp(eid)
+        learner.scaler.transform(np.zeros(pipe.FEATURE_DIM, dtype=np.float32))
+
+        seen_bases: set[int] = set()
+        expected_nbytes = 0
+
+        def _walk(obj: Any) -> None:
+            nonlocal expected_nbytes
+            if isinstance(obj, np.ndarray):
+                base = obj.base if obj.base is not None else obj
+                bid = id(base)
+                if bid not in seen_bases:
+                    seen_bases.add(bid)
+                    expected_nbytes += int(obj.nbytes)
+                return
+            if isinstance(obj, dict):
+                for v in obj.values():
+                    _walk(v)
+                return
+            if isinstance(obj, (list, tuple, set)):
+                for v in obj:
+                    _walk(v)
+                return
+            if hasattr(obj, "__dict__"):
+                for v in obj.__dict__.values():
+                    _walk(v)
+
+        _walk(learner)
+        assert fp["tier1_trainable_model_parameters_bytes"] == learner.model.theta.nbytes == 14_528
+        assert fp["tier2_persistent_numeric_learner_state_bytes"] == expected_nbytes
+        assert fp["tier2_persistent_numeric_learner_state_bytes"] > 217_968
+        assert fp["tier3_temporary_cohort_working_buffers_bytes"] > 0
+        assert isinstance(fp["tier4_python_object_and_interpreter_overhead_note"], str)
+        assert fp["tier5_process_peak_rss_mb"] == pytest.approx(211.06, abs=1e-2)
+
+
+def test_bwt_unreferenced_regime_returns_none_and_is_excluded_from_macro_mean() -> None:
+    """
+    RC-05: In ContinualEvaluationEngine.finalize_bwt(), any regime that has
+    non-empty calibration probes but 0 completed reference episodes MUST report
+    `None` ("N/A") for ref_probe_mae, signed_bwt_pct, and rrf_plus_pct, and MUST
+    be excluded from the macro-average RRF+ and BWT_signed (never fabricating 0.0%).
+    """
+    rng = np.random.default_rng(7)
+    probes: Dict[int, tuple[np.ndarray, np.ndarray]] = {
+        r: (
+            rng.normal(0.0, 1.0, size=(8, pipe.FEATURE_DIM)).astype(np.float32),
+            rng.uniform(0.0, 0.5, size=(8, runner.TARGET_DIM)).astype(np.float32),
+        )
+        if r in (0, 1, 2)
+        else (
+            np.zeros((0, pipe.FEATURE_DIM), dtype=np.float32),
+            np.zeros((0, runner.TARGET_DIM), dtype=np.float32),
+        )
+        for r in range(pipe.NUM_REGIMES)
+    }
+
+    class _StubLearner(runner.BaseContinualLearner):
+        def __init__(self) -> None:
+            super().__init__(name="Stub", seed=42)
+
+        def evaluate_probe_batch(
+            self,
+            X_probe: np.ndarray,
+            Y_probe: np.ndarray,
+            override_scaler: Any = None,
+        ) -> float:
+            # Return fixed final probe error 0.12 for all regimes
+            return 0.12
+
+    # Regime 0 has 2 episodes with ref_err = 0.10 -> signed_bwt = +20.0%, rrf+ = 20.0%
+    # Regime 1 has 0 episodes (UNREFERENCED despite having calibration probes!) -> MUST be None & excluded
+    # Regime 2 has 2 episodes with ref_err = 0.10 -> signed_bwt = +20.0%, rrf+ = 20.0%
+    ep_errors: Dict[int, List[float]] = {r: [] for r in range(pipe.NUM_REGIMES)}
+    ep_errors[0] = [0.10, 0.10]
+    ep_errors[2] = [0.10, 0.10]
+
+    engine = runner.ContinualEvaluationEngine(
+        regime_probes=probes,
+        regime_episode_errors=ep_errors,
+    )
+    out = engine.finalize_bwt(_StubLearner())
+
+    # Regime 1 (REL_LOC) must be None and listed in excluded_unreferenced_regimes
+    rel_loc = out["per_regime_bwt"]["REL_LOC"]
+    assert rel_loc["episodes_recorded"] == 0
+    assert rel_loc["ref_probe_mae"] is None
+    assert rel_loc["final_probe_mae"] == pytest.approx(0.12, abs=1e-5)
+    assert rel_loc["signed_bwt_pct"] is None
+    assert rel_loc["rrf_plus_pct"] is None
+    assert rel_loc["forgetting_pct"] is None
+
+    # Macro-average MUST be computed ONLY over regimes 0 and 2 (NOT diluted by 0.0% from regime 1!)
+    expected_pct = 100.0 * (0.12 - 0.10) / (0.10 + 1e-4)
+    assert out["rrf_plus_pct"] == pytest.approx(expected_pct, abs=1e-2)
+    assert out["bwt_signed_pct"] == pytest.approx(expected_pct, abs=1e-2)
+
+    cov = out["regime_episode_coverage"]
+    assert cov["regimes_with_probes"] == 3
+    assert cov["regimes_with_reference_episodes"] == 2
+    assert cov["regimes_evaluated_count"] == 2
+    assert cov["excluded_unreferenced_regimes"] == ["REL_LOC"]

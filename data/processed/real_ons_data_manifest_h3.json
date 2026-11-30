@@ -1,6 +1,6 @@
 {
   "project": "F3-Edge (Hypothesis H3)",
-  "pipeline_version": "1.1.0-rc1",
+  "pipeline_version": "1.1.0-rc2",
   "ons_data_dictionary_version": "v1.5 (Sept 2026)",
   "generated_at_utc": "2026-11-29T21:40:10+00:00",
   "seed": 42,
@@ -14,7 +14,7 @@
     "feature_dim": 64,
     "global_sort_order": "(din_instante ASC, entity_id ASC)"
   },
-  "cohort_selection_cutoff_utc": "2026-02-18 11:30:00",
+  "cohort_selection_cutoff_utc": "2026-02-18 08:00:00",
   "cohort_selection_calibration_fraction": 0.3,
   "selected_entities": [
     "CJU_BASAR",
@@ -1021,5 +1021,171 @@
     "reconcile": 58.1533,
     "feature_engineering": 45.3792,
     "stream_verification": 0.0842
+  },
+  "calibration_end_utc": "2026-02-18 08:00:00",
+  "purged_embargo_start_utc": "2026-02-18 08:30:00",
+  "eval_start_utc": "2026-02-18 11:00:00",
+  "rc01_cutoff_equivalence_audit": {
+    "unified_cutoff_utc": "2026-02-18 08:00:00",
+    "prior_rc1_cutoff_utc": "2026-02-18 11:30:00",
+    "top8_identical": true,
+    "top12_rank_order_identical": true,
+    "parquet_sha256_preserved": "92f482213c9203db32b03fc132144fe0a0f8d8aea40bac9d62e0980594bdf216",
+    "top12_at_2026_02_18_08_00_utc": [
+      {
+        "rank": 1,
+        "id_ons": "CJU_MGJAN",
+        "cumulative_gnra_mwh": 219878.94,
+        "slots": 5249
+      },
+      {
+        "rank": 2,
+        "id_ons": "CJU_RN5ESMA",
+        "cumulative_gnra_mwh": 216953.48,
+        "slots": 5249
+      },
+      {
+        "rank": 3,
+        "id_ons": "CJU_MGARN",
+        "cumulative_gnra_mwh": 184140.72,
+        "slots": 5249
+      },
+      {
+        "rank": 4,
+        "id_ons": "CJU_RN5ESMB",
+        "cumulative_gnra_mwh": 183325.18,
+        "slots": 5249
+      },
+      {
+        "rank": 5,
+        "id_ons": "CJU_RNCAJ1",
+        "cumulative_gnra_mwh": 178562.34,
+        "slots": 5249
+      },
+      {
+        "rank": 6,
+        "id_ons": "CJU_RNRDV",
+        "cumulative_gnra_mwh": 172620.1,
+        "slots": 5249
+      },
+      {
+        "rank": 7,
+        "id_ons": "CJU_BASAR",
+        "cumulative_gnra_mwh": 158627.29,
+        "slots": 5249
+      },
+      {
+        "rank": 8,
+        "id_ons": "CJU_RN4EMSD",
+        "cumulative_gnra_mwh": 144307.59,
+        "slots": 5249
+      },
+      {
+        "rank": 9,
+        "id_ons": "CJU_RNSAG",
+        "cumulative_gnra_mwh": 142553.31,
+        "slots": 5249
+      },
+      {
+        "rank": 10,
+        "id_ons": "CJU_MGVST1",
+        "cumulative_gnra_mwh": 130581.71,
+        "slots": 5249
+      },
+      {
+        "rank": 11,
+        "id_ons": "CJU_RNUVT",
+        "cumulative_gnra_mwh": 120266.16,
+        "slots": 5249
+      },
+      {
+        "rank": 12,
+        "id_ons": "CJU_RNRVE",
+        "cumulative_gnra_mwh": 117083.11,
+        "slots": 5249
+      }
+    ],
+    "top12_at_2026_02_18_11_30_utc": [
+      {
+        "rank": 1,
+        "id_ons": "CJU_MGJAN",
+        "cumulative_gnra_mwh": 220985.31,
+        "slots": 5256
+      },
+      {
+        "rank": 2,
+        "id_ons": "CJU_RN5ESMA",
+        "cumulative_gnra_mwh": 217251.45,
+        "slots": 5256
+      },
+      {
+        "rank": 3,
+        "id_ons": "CJU_MGARN",
+        "cumulative_gnra_mwh": 184974.88,
+        "slots": 5256
+      },
+      {
+        "rank": 4,
+        "id_ons": "CJU_RN5ESMB",
+        "cumulative_gnra_mwh": 183555.96,
+        "slots": 5256
+      },
+      {
+        "rank": 5,
+        "id_ons": "CJU_RNCAJ1",
+        "cumulative_gnra_mwh": 178643.74,
+        "slots": 5256
+      },
+      {
+        "rank": 6,
+        "id_ons": "CJU_RNRDV",
+        "cumulative_gnra_mwh": 172959.89,
+        "slots": 5256
+      },
+      {
+        "rank": 7,
+        "id_ons": "CJU_BASAR",
+        "cumulative_gnra_mwh": 158752.93,
+        "slots": 5256
+      },
+      {
+        "rank": 8,
+        "id_ons": "CJU_RN4EMSD",
+        "cumulative_gnra_mwh": 144488.44,
+        "slots": 5256
+      },
+      {
+        "rank": 9,
+        "id_ons": "CJU_RNSAG",
+        "cumulative_gnra_mwh": 142852.48,
+        "slots": 5256
+      },
+      {
+        "rank": 10,
+        "id_ons": "CJU_MGVST1",
+        "cumulative_gnra_mwh": 131029.9,
+        "slots": 5256
+      },
+      {
+        "rank": 11,
+        "id_ons": "CJU_RNUVT",
+        "cumulative_gnra_mwh": 120567.84,
+        "slots": 5256
+      },
+      {
+        "rank": 12,
+        "id_ons": "CJU_RNRVE",
+        "cumulative_gnra_mwh": 117377.6,
+        "slots": 5256
+      }
+    ]
+  },
+  "physical_horizon_audit": {
+    "total_rows_audited": 140104,
+    "exact_aligned_rows": 140104,
+    "misaligned_horizon_rows_found": 0,
+    "slot_seconds": 1800,
+    "horizon_steps": 6,
+    "audit_source": "feature_joined_to_view_duckdb_lead"
   }
 }

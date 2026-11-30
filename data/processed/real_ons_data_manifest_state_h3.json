@@ -1,6 +1,6 @@
 {
   "project": "F3-Edge (Hypothesis H3)",
-  "pipeline_version": "1.1.0-rc1",
+  "pipeline_version": "1.1.0-rc2",
   "ons_data_dictionary_version": "v1.5 (Sept 2026)",
   "generated_at_utc": "2026-11-29T21:42:19+00:00",
   "seed": 42,
@@ -1026,5 +1026,13 @@
     "reconcile": 64.3171,
     "feature_engineering": 63.8166,
     "stream_verification": 0.0897
+  },
+  "physical_horizon_audit": {
+    "total_rows_audited": 207701,
+    "exact_aligned_rows": 207701,
+    "misaligned_horizon_rows_found": 0,
+    "slot_seconds": 1800,
+    "horizon_steps": 6,
+    "audit_source": "feature_joined_to_view_duckdb_lead"
   }
 }

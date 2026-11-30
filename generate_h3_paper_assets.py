@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-F3-Edge (Hypothesis H3) — Publication-Grade Vector Figure Generator (v1.1.0-rc1).
+F3-Edge (Hypothesis H3) — Publication-Grade Vector Figure Generator (v1.1.0-rc2).
 
 Reads verified multi-seed JSON outputs:
   - ./data/processed/h3_real_ons_benchmark_results.json
@@ -522,7 +522,7 @@ def make_fig3_redata(ons_data: Dict[str, Any], out_dir: Path) -> Tuple[Path, Pat
     ax1.axhline(0.0, color="#222222", lw=0.85, zorder=2)
     ax1.axhline(
         oracle_brl_m, color=OKABE_ITO["black"], ls="--", lw=1.15, zorder=4,
-        label=f"Perfect-Foresight Oracle (BRL {oracle_brl_m:.2f}M fleet / BRL {oracle_brl_m/num_entities:.2f}M per complex)",
+        label=f"Perfect-Foresight Oracle (BRL {oracle_brl_m:.2f}M Fleet / BRL {oracle_brl_m/num_entities:.2f}M per 10 MW)",
     )
     for i, (bar, val, sd, eff) in enumerate(zip(bars, net_brl_m, net_brl_s, eff_pct)):
         y_pos = val + sd + 0.65

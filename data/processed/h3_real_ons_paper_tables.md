@@ -61,7 +61,7 @@ Experience-Replay-500 & 500 & $0.0503 \pm 0.0001$ & $0.0397 \pm 0.0003$ & $0.028
 ```latex
 \begin{table}[t]
 \centering
-\caption{Ablation of Dual-EMA homeostatic surprisal gating, Virtual ATP reservoir (\texttt{F3-No-ATP}), equal-budget random/periodic gating, mean-normalized Fisher-EMA preconditioning, and sparse top-quantile synaptic anchors in \texttt{F3-Metabolic-Optim}. Mean $\pm$ std across 3 seeds (42, 137, 2027) on the blind 70\% chronological evaluation split.}
+\caption{Ablation of Dual-EMA homeostatic surprisal gating, Virtual ATP reservoir (\texttt{F3-No-ATP}), retrospective matched-rate mechanistic controls (\texttt{F3-Random-Gating}, \texttt{F3-Periodic-Gating}, parameterized by F3's observed evaluation update rate), mean-normalized Fisher-EMA preconditioning, and sparse top-quantile synaptic anchors in \texttt{F3-Metabolic-Optim}. Mean $\pm$ std across 3 seeds (42, 137, 2027) on the blind 70\% chronological evaluation split.}
 \label{tab:h3_ablations}
 \begin{tabular}{lrrrrrrrr}
 \toprule
@@ -171,42 +171,42 @@ Experience-Replay-500 & $0.0503 \pm 0.0001$ & $0.0347 \pm 0.0004$ & $2.08 \pm 0.
 
 ## Table 5: Supplementary Synthetic Urban Mobility Stress Test (SPTrans/CET-SP Parameterized Corridors)
 
-- **Data Provenance (Synthetic Stress Test, NOT Live API)**: `cet_sptrans_calibrated_corridor_twin` | **Architectural Reuse**: Exact 3,632-param model trained from scratch | **Corridors**: `8` parameterized corridors (`15-min` cadence, `60` days = `46,080` causal steps) | **Seeds**: `[42, 137, 2027]` (`mean ± std`, ddof=1) | **Peak RSS**: `171.69 MB` (< 400 MB)
-- **Purged Chronological Split (Embargo $H=6$, 90 min)**: Calibration (`30%`, `13,776` steps) | Purged (`48` steps) | Blind Eval (`70%`, `32,256` steps) | **Frozen `F3-Metabolic-Optim` Params**: `eta=0.012`, `tau_gate=1.15`, `lambda_anchor=0.05`, `lambda_damp=0.25` | **H3 Gate Decision**: **`NO-GO`**
+- **Data Provenance (Synthetic Stress Test, NOT Live API)**: `cet_sptrans_calibrated_corridor_twin` | **Architectural Reuse**: Exact 3,632-param model trained from scratch | **Corridors**: `8` parameterized corridors (`15-min` cadence, `60` days = `46,080` causal steps) | **Seeds**: `[42, 137, 2027]` (`mean ± std`, ddof=1) | **Peak RSS**: `178.50 MB` (< 400 MB)
+- **Purged Chronological Split (Embargo $H=6$, 90 min)**: Calibration (`30%`, `13,768` steps) | Purged (`48` steps) | Blind Eval (`70%`, `32,264` steps) | **Frozen `F3-Metabolic-Optim` Params**: `eta=0.012`, `tau_gate=1.15`, `lambda_anchor=0.15`, `lambda_damp=0.25` | **H3 Gate Decision**: **`NO-GO`**
 
 | Method | Replay | Active MAE | Shock MAE | Pinball q50 | Pinball q90 | H(1..6) MAE | RRF+ (%) | U_avoid (%) | M1 (L1) | ms/step | E_proxy (J) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Naive-Persistence | 0 | 0.0462 ± 0.0000 | 0.0702 ± 0.0000 | 0.0386 ± 0.0000 | 0.0386 ± 0.0000 | 0.0861 ± 0.0000 | 0.00 ± 0.00% | 100.0 ± 0.0% | 0.0 ± 0.0 | 0.0895 ± 0.0031 | 100.81 ± 3.88 |
-| Seasonal-Persistence-24h | 0 | 0.2924 ± 0.0000 | 0.2235 ± 0.0000 | 0.0903 ± 0.0000 | 0.0907 ± 0.0000 | 0.1812 ± 0.0000 | 0.00 ± 0.00% | 100.0 ± 0.0% | 0.0 ± 0.0 | 0.0894 ± 0.0036 | 100.81 ± 5.17 |
-| Online-Linear-Ridge | 0 | 0.1723 ± 0.0178 | 0.1965 ± 0.0149 | 0.0745 ± 0.0006 | 0.0393 ± 0.0001 | 0.1562 ± 0.0013 | 23.48 ± 3.14% | 0.0 ± 0.0% | 1775.6 ± 5.6 | 0.2014 ± 0.0071 | 227.32 ± 7.12 |
-| Static-Holdout | 0 | 0.1573 ± 0.0055 | 0.1357 ± 0.0037 | 0.0462 ± 0.0017 | 0.0304 ± 0.0010 | 0.0959 ± 0.0040 | 0.00 ± 0.00% | 80.0 ± 0.0% | 505.6 ± 5.7 | 0.1798 ± 0.0064 | 202.89 ± 6.63 |
-| Periodic-Retrain | 336 | 0.0584 ± 0.0022 | 0.0707 ± 0.0008 | 0.0349 ± 0.0003 | 0.0242 ± 0.0001 | 0.0763 ± 0.0005 | 16.34 ± 1.44% | 99.7 ± 0.0% | 1418.7 ± 6.5 | 0.2646 ± 0.0052 | 297.32 ± 4.93 |
-| Online-Adam | 0 | 0.0759 ± 0.0105 | 0.0963 ± 0.0063 | 0.0372 ± 0.0008 | 0.0243 ± 0.0001 | 0.0797 ± 0.0012 | 35.76 ± 4.50% | 0.0 ± 0.0% | 1177.8 ± 11.1 | 0.3273 ± 0.0030 | 366.95 ± 4.67 |
-| Online-EWC | 0 | 0.0633 ± 0.0041 | 0.0887 ± 0.0026 | 0.0394 ± 0.0003 | 0.0260 ± 0.0001 | 0.0860 ± 0.0005 | 52.71 ± 2.45% | 0.0 ± 0.0% | 2081.1 ± 17.7 | 0.3187 ± 0.0071 | 358.57 ± 8.86 |
-| Experience-Replay-500 | 500 | 0.0452 ± 0.0009 | 0.0705 ± 0.0005 | 0.0343 ± 0.0004 | 0.0224 ± 0.0003 | 0.0754 ± 0.0010 | 11.32 ± 2.38% | 0.0 ± 0.0% | 1917.2 ± 8.2 | 0.4023 ± 0.0057 | 451.90 ± 7.47 |
-| **F3-Metabolic-Optim** | 0 | 0.0844 ± 0.0174 | 0.0742 ± 0.0022 | 0.0410 ± 0.0015 | 0.0299 ± 0.0017 | 0.0879 ± 0.0016 | 5.10 ± 0.91% | 86.4 ± 0.5% | 199.2 ± 2.1 | 0.2071 ± 0.0163 | 234.06 ± 19.57 |
-| F3-No-Anchors | 0 | 0.0839 ± 0.0167 | 0.0741 ± 0.0020 | 0.0410 ± 0.0015 | 0.0298 ± 0.0017 | 0.0879 ± 0.0015 | 5.27 ± 1.13% | 86.4 ± 0.5% | 198.6 ± 1.8 | 0.1919 ± 0.0047 | 215.10 ± 5.85 |
+| Naive-Persistence | 0 | 0.0462 ± 0.0000 | 0.0702 ± 0.0000 | 0.0386 ± 0.0000 | 0.0386 ± 0.0000 | 0.0861 ± 0.0000 | 0.00 ± 0.00% | 100.0 ± 0.0% | 0.0 ± 0.0 | 0.0356 ± 0.0002 | 40.10 ± 0.32 |
+| Seasonal-Persistence-24h | 0 | 0.1363 ± 0.0000 | 0.0970 ± 0.0000 | 0.0530 ± 0.0000 | 0.0536 ± 0.0000 | 0.1113 ± 0.0000 | 0.00 ± 0.00% | 100.0 ± 0.0% | 0.0 ± 0.0 | 0.0357 ± 0.0002 | 40.29 ± 0.32 |
+| Online-Linear-Ridge | 0 | 0.1689 ± 0.0015 | 0.1864 ± 0.0019 | 0.0707 ± 0.0006 | 0.0379 ± 0.0003 | 0.1484 ± 0.0014 | 24.06 ± 5.13% | 0.0 ± 0.0% | 1743.1 ± 6.1 | 0.0810 ± 0.0007 | 90.60 ± 1.14 |
+| Static-Holdout | 0 | 0.1558 ± 0.0184 | 0.1205 ± 0.0126 | 0.0462 ± 0.0016 | 0.0329 ± 0.0014 | 0.0937 ± 0.0024 | 0.00 ± 0.00% | 80.0 ± 0.0% | 495.9 ± 5.8 | 0.0711 ± 0.0008 | 80.39 ± 1.09 |
+| Periodic-Retrain | 336 | 0.0612 ± 0.0020 | 0.0687 ± 0.0002 | 0.0367 ± 0.0004 | 0.0257 ± 0.0005 | 0.0801 ± 0.0008 | 16.13 ± 2.09% | 99.7 ± 0.0% | 1462.3 ± 12.6 | 0.1095 ± 0.0045 | 123.41 ± 4.96 |
+| Online-Adam | 0 | 0.0756 ± 0.0048 | 0.0949 ± 0.0034 | 0.0375 ± 0.0005 | 0.0247 ± 0.0001 | 0.0806 ± 0.0010 | 21.86 ± 5.04% | 0.0 ± 0.0% | 1172.7 ± 6.4 | 0.1285 ± 0.0002 | 144.38 ± 0.95 |
+| Online-EWC | 0 | 0.0630 ± 0.0032 | 0.0877 ± 0.0014 | 0.0403 ± 0.0002 | 0.0263 ± 0.0002 | 0.0880 ± 0.0005 | 40.79 ± 5.39% | 0.0 ± 0.0% | 2084.7 ± 6.3 | 0.1364 ± 0.0090 | 152.94 ± 9.66 |
+| Experience-Replay-500 | 500 | 0.0443 ± 0.0006 | 0.0695 ± 0.0012 | 0.0349 ± 0.0002 | 0.0224 ± 0.0002 | 0.0768 ± 0.0005 | 11.29 ± 7.88% | 0.0 ± 0.0% | 1917.3 ± 5.4 | 0.1648 ± 0.0050 | 187.94 ± 9.66 |
+| **F3-Metabolic-Optim** | 0 | 0.0825 ± 0.0152 | 0.0739 ± 0.0033 | 0.0403 ± 0.0012 | 0.0295 ± 0.0014 | 0.0866 ± 0.0019 | 6.01 ± 1.25% | 86.0 ± 0.1% | 203.5 ± 3.1 | 0.0824 ± 0.0003 | 92.60 ± 0.32 |
+| F3-No-Anchors | 0 | 0.0818 ± 0.0135 | 0.0735 ± 0.0031 | 0.0402 ± 0.0012 | 0.0293 ± 0.0014 | 0.0865 ± 0.0019 | 6.05 ± 1.37% | 86.0 ± 0.1% | 201.3 ± 3.7 | 0.0755 ± 0.0026 | 84.58 ± 3.01 |
 
 ### Table 5 (LaTeX)
 ```latex
 \begin{table*}[t]
 \centering
-\caption{Supplementary synthetic urban mobility stress test parameterized by S\~{a}o Paulo (SPTrans/CET-SP) bus-corridor operational characteristics (8 synthetic corridors, 15-min intervals, 60 days, 6-step delayed causal feedback; provenance: \texttt{cet\_sptrans\_calibrated\_corridor\_twin}, NOT live empirical telemetry). Mean $\pm$ std across 3 seeds (42, 137, 2027) on the blind 70\% chronological evaluation split (32,256 steps) via architectural reuse from scratch of the 3,632-parameter model, including \texttt{F3-No-Anchors}.}
+\caption{Supplementary synthetic urban mobility stress test parameterized by S\~{a}o Paulo (SPTrans/CET-SP) bus-corridor operational characteristics (8 synthetic corridors, 15-min intervals, 60 days, 6-step delayed causal feedback; provenance: \texttt{cet\_sptrans\_calibrated\_corridor\_twin}, NOT live empirical telemetry). Mean $\pm$ std across 3 seeds (42, 137, 2027) on the blind 70\% chronological evaluation split (32,264 steps) via architectural reuse from scratch of the 3,632-parameter model, including \texttt{F3-No-Anchors}.}
 \label{tab:h3_mobility_generalization}
 \begin{tabular}{lrrrrrrrrrr}
 \toprule
 Method & Replay & Active MAE & Shock MAE & $L_{q50}$ & $L_{q90}$ & $H_{1..6}$ MAE & $\text{RRF}_+$ (\%) & $U_{\text{avoid}}$ (\%) & $M_1$ & $E_{\text{proxy}}$ (J) \\
 \midrule
-Naive-Persistence & 0 & $0.0462 \pm 0.0000$ & $0.0702 \pm 0.0000$ & $0.0386 \pm 0.0000$ & $0.0386 \pm 0.0000$ & $0.0861 \pm 0.0000$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $0.0 \pm 0.0$ & $100.81 \pm 3.88$ \\
-Seasonal-Persistence-24h & 0 & $0.2924 \pm 0.0000$ & $0.2235 \pm 0.0000$ & $0.0903 \pm 0.0000$ & $0.0907 \pm 0.0000$ & $0.1812 \pm 0.0000$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $0.0 \pm 0.0$ & $100.81 \pm 5.17$ \\
-Online-Linear-Ridge & 0 & $0.1723 \pm 0.0178$ & $0.1965 \pm 0.0149$ & $0.0745 \pm 0.0006$ & $0.0393 \pm 0.0001$ & $0.1562 \pm 0.0013$ & $23.48 \pm 3.14$ & $0.0 \pm 0.0$ & $1775.6 \pm 5.6$ & $227.32 \pm 7.12$ \\
-Static-Holdout & 0 & $0.1573 \pm 0.0055$ & $0.1357 \pm 0.0037$ & $0.0462 \pm 0.0017$ & $0.0304 \pm 0.0010$ & $0.0959 \pm 0.0040$ & $0.00 \pm 0.00$ & $80.0 \pm 0.0$ & $505.6 \pm 5.7$ & $202.89 \pm 6.63$ \\
-Periodic-Retrain & 336 & $0.0584 \pm 0.0022$ & $0.0707 \pm 0.0008$ & $0.0349 \pm 0.0003$ & $0.0242 \pm 0.0001$ & $0.0763 \pm 0.0005$ & $16.34 \pm 1.44$ & $99.7 \pm 0.0$ & $1418.7 \pm 6.5$ & $297.32 \pm 4.93$ \\
-Online-Adam & 0 & $0.0759 \pm 0.0105$ & $0.0963 \pm 0.0063$ & $0.0372 \pm 0.0008$ & $0.0243 \pm 0.0001$ & $0.0797 \pm 0.0012$ & $35.76 \pm 4.50$ & $0.0 \pm 0.0$ & $1177.8 \pm 11.1$ & $366.95 \pm 4.67$ \\
-Online-EWC & 0 & $0.0633 \pm 0.0041$ & $0.0887 \pm 0.0026$ & $0.0394 \pm 0.0003$ & $0.0260 \pm 0.0001$ & $0.0860 \pm 0.0005$ & $52.71 \pm 2.45$ & $0.0 \pm 0.0$ & $2081.1 \pm 17.7$ & $358.57 \pm 8.86$ \\
-Experience-Replay-500 & 500 & $0.0452 \pm 0.0009$ & $0.0705 \pm 0.0005$ & $0.0343 \pm 0.0004$ & $0.0224 \pm 0.0003$ & $0.0754 \pm 0.0010$ & $11.32 \pm 2.38$ & $0.0 \pm 0.0$ & $1917.2 \pm 8.2$ & $451.90 \pm 7.47$ \\
-\textbf{F3-Metabolic-Optim} & 0 & $0.0844 \pm 0.0174$ & $0.0742 \pm 0.0022$ & $0.0410 \pm 0.0015$ & $0.0299 \pm 0.0017$ & $0.0879 \pm 0.0016$ & $5.10 \pm 0.91$ & $86.4 \pm 0.5$ & $199.2 \pm 2.1$ & $234.06 \pm 19.57$ \\
-F3-No-Anchors & 0 & $0.0839 \pm 0.0167$ & $0.0741 \pm 0.0020$ & $0.0410 \pm 0.0015$ & $0.0298 \pm 0.0017$ & $0.0879 \pm 0.0015$ & $5.27 \pm 1.13$ & $86.4 \pm 0.5$ & $198.6 \pm 1.8$ & $215.10 \pm 5.85$ \\
+Naive-Persistence & 0 & $0.0462 \pm 0.0000$ & $0.0702 \pm 0.0000$ & $0.0386 \pm 0.0000$ & $0.0386 \pm 0.0000$ & $0.0861 \pm 0.0000$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $0.0 \pm 0.0$ & $40.10 \pm 0.32$ \\
+Seasonal-Persistence-24h & 0 & $0.1363 \pm 0.0000$ & $0.0970 \pm 0.0000$ & $0.0530 \pm 0.0000$ & $0.0536 \pm 0.0000$ & $0.1113 \pm 0.0000$ & $0.00 \pm 0.00$ & $100.0 \pm 0.0$ & $0.0 \pm 0.0$ & $40.29 \pm 0.32$ \\
+Online-Linear-Ridge & 0 & $0.1689 \pm 0.0015$ & $0.1864 \pm 0.0019$ & $0.0707 \pm 0.0006$ & $0.0379 \pm 0.0003$ & $0.1484 \pm 0.0014$ & $24.06 \pm 5.13$ & $0.0 \pm 0.0$ & $1743.1 \pm 6.1$ & $90.60 \pm 1.14$ \\
+Static-Holdout & 0 & $0.1558 \pm 0.0184$ & $0.1205 \pm 0.0126$ & $0.0462 \pm 0.0016$ & $0.0329 \pm 0.0014$ & $0.0937 \pm 0.0024$ & $0.00 \pm 0.00$ & $80.0 \pm 0.0$ & $495.9 \pm 5.8$ & $80.39 \pm 1.09$ \\
+Periodic-Retrain & 336 & $0.0612 \pm 0.0020$ & $0.0687 \pm 0.0002$ & $0.0367 \pm 0.0004$ & $0.0257 \pm 0.0005$ & $0.0801 \pm 0.0008$ & $16.13 \pm 2.09$ & $99.7 \pm 0.0$ & $1462.3 \pm 12.6$ & $123.41 \pm 4.96$ \\
+Online-Adam & 0 & $0.0756 \pm 0.0048$ & $0.0949 \pm 0.0034$ & $0.0375 \pm 0.0005$ & $0.0247 \pm 0.0001$ & $0.0806 \pm 0.0010$ & $21.86 \pm 5.04$ & $0.0 \pm 0.0$ & $1172.7 \pm 6.4$ & $144.38 \pm 0.95$ \\
+Online-EWC & 0 & $0.0630 \pm 0.0032$ & $0.0877 \pm 0.0014$ & $0.0403 \pm 0.0002$ & $0.0263 \pm 0.0002$ & $0.0880 \pm 0.0005$ & $40.79 \pm 5.39$ & $0.0 \pm 0.0$ & $2084.7 \pm 6.3$ & $152.94 \pm 9.66$ \\
+Experience-Replay-500 & 500 & $0.0443 \pm 0.0006$ & $0.0695 \pm 0.0012$ & $0.0349 \pm 0.0002$ & $0.0224 \pm 0.0002$ & $0.0768 \pm 0.0005$ & $11.29 \pm 7.88$ & $0.0 \pm 0.0$ & $1917.3 \pm 5.4$ & $187.94 \pm 9.66$ \\
+\textbf{F3-Metabolic-Optim} & 0 & $0.0825 \pm 0.0152$ & $0.0739 \pm 0.0033$ & $0.0403 \pm 0.0012$ & $0.0295 \pm 0.0014$ & $0.0866 \pm 0.0019$ & $6.01 \pm 1.25$ & $86.0 \pm 0.1$ & $203.5 \pm 3.1$ & $92.60 \pm 0.32$ \\
+F3-No-Anchors & 0 & $0.0818 \pm 0.0135$ & $0.0735 \pm 0.0031$ & $0.0402 \pm 0.0012$ & $0.0293 \pm 0.0014$ & $0.0865 \pm 0.0019$ & $6.05 \pm 1.37$ & $86.0 \pm 0.1$ & $201.3 \pm 3.7$ & $84.58 \pm 3.01$ \\
 \bottomrule
 \end{tabular}
 \end{table*}

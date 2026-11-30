@@ -107,13 +107,13 @@ MOBILITY_NUM_ACTIVE_REGIMES: int = len(MOBILITY_REGIME_NAMES)
 #   idx 63     : delta_t_hours_norm (0.25 h normalized)
 MOBILITY_FEATURE_NAMES: Tuple[str, ...] = (
     "lag1_delay_ratio", "lag2_delay_ratio", "lag3_delay_ratio", "lag6_delay_ratio",
-    "lag12_delay_ratio", "lag48_delay_ratio", "lag336_delay_ratio",
+    "lag12_delay_ratio", "lag96_delay_ratio", "lag336_delay_ratio",
     "lag1_speed_kmh", "lag2_speed_kmh", "lag3_speed_kmh", "lag6_speed_kmh",
-    "lag12_speed_kmh", "lag48_speed_kmh", "lag336_speed_kmh",
+    "lag12_speed_kmh", "lag96_speed_kmh", "lag336_speed_kmh",
     "lag1_sched_speed_kmh", "lag2_sched_speed_kmh", "lag3_sched_speed_kmh",
-    "lag6_sched_speed_kmh", "lag12_sched_speed_kmh", "lag48_sched_speed_kmh",
+    "lag6_sched_speed_kmh", "lag12_sched_speed_kmh", "lag96_sched_speed_kmh",
     "lag336_sched_speed_kmh",
-    "lag1_delay_min", "lag2_delay_min", "lag6_delay_min", "lag48_delay_min",
+    "lag1_delay_min", "lag2_delay_min", "lag6_delay_min", "lag96_delay_min",
     "ema6_delay_ratio", "ema48_delay_ratio", "std6_delay_ratio", "std48_delay_ratio",
     "ramp1_delay_ratio", "ramp6_delay_ratio",
     "ema6_speed_kmh", "ema48_speed_kmh", "std6_speed_kmh", "std48_speed_kmh",
@@ -426,8 +426,9 @@ def generate_sptrans_corridor_feature_store(
     regime_counts = np.zeros(MOBILITY_NUM_ACTIVE_REGIMES, dtype=np.int64)
     total_regime_switches = 0
 
-    lags_main = (1, 2, 3, 6, 12, 48, 336)
-    lags_delay = (1, 2, 6, 48)
+    # RC-05: True 24-hour diurnal lag at 15-min cadence is 96 slots (not 48 = 12h)
+    lags_main = (1, 2, 3, 6, 12, 96, 336)
+    lags_delay = (1, 2, 6, 96)
 
     for c_idx, spec in enumerate(corridors):
         delay_ratio = np.zeros(total_sim_slots, dtype=np.float32)
@@ -1113,6 +1114,7 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
                 baseline_params=frozen_baseline_params,
                 initial_scaler=initial_scaler,
                 mw_target_scale=delay_target_scale,
+                diurnal_slots=SLOTS_PER_DAY,
             )
             res = runner.evaluate_learner_on_stream(
                 learner=learner,
@@ -1163,12 +1165,13 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
 
     report: Dict[str, Any] = {
         "project": "F3-Edge (Hypothesis H3) — Supplementary Synthetic Urban Mobility Stress Test",
-        "module_version": "1.1.0-rc1",
+        "module_version": "1.1.0-rc2",
         "metadata": {
             "generated_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(
                 timespec="seconds"
             ),
             "domain": "synthetic_urban_transit_bus_corridors_sao_paulo",
+            "seasonal_persistence_diurnal_slots": SLOTS_PER_DAY,
             "data_provenance": provenance_info,
             "stream_summary": stream_summary,
             "seeds": seeds,
@@ -1195,7 +1198,8 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
                 "transfer_mode": "architectural_reuse_trained_from_scratch",
             },
             "learner_memory_footprint": runner.compute_learner_memory_footprint(
-                num_entities=len(SAO_PAULO_CORRIDORS)
+                num_entities=len(SAO_PAULO_CORRIDORS),
+                process_peak_rss_mb=memory_monitor.peak_rss_mb,
             ),
             "execution_time_seconds": round(elapsed_s, 4),
         },

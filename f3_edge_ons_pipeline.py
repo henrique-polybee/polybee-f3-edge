@@ -1063,6 +1063,9 @@ class ReconciliationReport:
     total_entities: int = 0
     cohort_selection_cutoff_utc: Optional[str] = None
     cohort_selection_calibration_fraction: Optional[float] = None
+    calibration_end_utc: Optional[str] = None
+    purged_embargo_start_utc: Optional[str] = None
+    eval_start_utc: Optional[str] = None
     selected_entities: List[str] = field(default_factory=list)
 
 
@@ -1443,6 +1446,9 @@ class OutOfCoreReconciler:
         granularity: str = "plant",
         top_n: int = 20,
         calibration_fraction: float = 0.30,
+        warmup_steps: int = 1,
+        horizon_steps: int = 6,
+        slot_seconds: int = 1800,
     ) -> ReconciliationReport:
         """
         Reconcile all matching raw ONS files into:
@@ -1580,25 +1586,73 @@ class OutOfCoreReconciler:
             # Build aggregated view directly from the unified Parquet store (fast & bounded RAM)
             unified_glob = (unified_dir / "**" / "*.parquet").as_posix()
             if granularity == "plant":
-                # CR-02: Compute Top-N plant ranking STRICTLY over the first
-                # `calibration_fraction` chronological window (never touching blind eval).
+                # RC-01: Unified temporal cutoff matching the exact feature-valid
+                # timestamp range (after warmup & horizon tail trim) and H-step
+                # purged embargo used by f3_edge_metabolic_runner.py.
                 cal_frac = float(min(1.0, max(0.01, calibration_fraction)))
-                cutoff_rows = con.execute(
+                distinct_ts_rows = con.execute(
                     f"""
-                    WITH distinct_ts AS (
-                        SELECT DISTINCT din_instante
-                        FROM read_parquet({self._sql_quote_str(unified_glob)}, hive_partitioning=true)
-                    )
-                    SELECT quantile_disc(din_instante, {cal_frac:.6f}) AS cutoff_ts
-                    FROM distinct_ts
+                    SELECT DISTINCT din_instante
+                    FROM read_parquet({self._sql_quote_str(unified_glob)}, hive_partitioning=true)
+                    ORDER BY din_instante ASC
                     """
                 ).fetchall()
-                assert cutoff_rows and cutoff_rows[0][0] is not None
-                cutoff_ts = cutoff_rows[0][0]
-                if isinstance(cutoff_ts, dt.datetime):
-                    cutoff_iso = cutoff_ts.strftime("%Y-%m-%d %H:%M:%S")
+                assert distinct_ts_rows and distinct_ts_rows[0][0] is not None
+                distinct_ts = [r[0] for r in distinct_ts_rows]
+
+                if len(distinct_ts) > int(warmup_steps) + int(horizon_steps) + 1:
+                    min_valid_ts = distinct_ts[int(warmup_steps)]
+                    max_valid_ts = distinct_ts[-1 - int(horizon_steps)]
+                    span_sec = (max_valid_ts - min_valid_ts).total_seconds()
+                    eval_offset_slots = int(
+                        math.floor((cal_frac * span_sec) / float(max(1, slot_seconds)))
+                    )
+                    eval_start_ts = min_valid_ts + dt.timedelta(
+                        seconds=eval_offset_slots * int(slot_seconds)
+                    )
+                    embargo_delta = dt.timedelta(
+                        seconds=int(horizon_steps) * int(slot_seconds)
+                    )
+                    cal_end_ts = eval_start_ts - embargo_delta
+                    if cal_end_ts < min_valid_ts:
+                        cal_end_ts = min_valid_ts
+                    embargo_start_ts = cal_end_ts + dt.timedelta(
+                        seconds=int(slot_seconds)
+                    )
+                    cutoff_iso = cal_end_ts.strftime("%Y-%m-%d %H:%M:%S")
+                    cal_end_iso = cal_end_ts.strftime("%Y-%m-%d %H:%M:%S")
+                    embargo_start_iso = embargo_start_ts.strftime("%Y-%m-%d %H:%M:%S")
+                    eval_start_iso = eval_start_ts.strftime("%Y-%m-%d %H:%M:%S")
+                    if int(horizon_steps) >= 2 and cal_end_ts + embargo_delta == eval_start_ts:
+                        assert (
+                            cutoff_iso
+                            == cal_end_iso
+                            < embargo_start_iso
+                            < eval_start_iso
+                        ), (
+                            "RC-01 unified temporal cutoff ordering violation: "
+                            f"cutoff={cutoff_iso}, cal_end={cal_end_iso}, "
+                            f"embargo_start={embargo_start_iso}, eval_start={eval_start_iso}"
+                        )
+                    report.calibration_end_utc = cal_end_iso
+                    report.purged_embargo_start_utc = embargo_start_iso
+                    report.eval_start_utc = eval_start_iso
                 else:
-                    cutoff_iso = str(cutoff_ts)
+                    idx_fb = max(
+                        0,
+                        min(
+                            len(distinct_ts) - 1,
+                            int(math.floor(cal_frac * (len(distinct_ts) - 1))),
+                        ),
+                    )
+                    cutoff_ts = distinct_ts[idx_fb]
+                    cutoff_iso = (
+                        cutoff_ts.strftime("%Y-%m-%d %H:%M:%S")
+                        if isinstance(cutoff_ts, dt.datetime)
+                        else str(cutoff_ts)
+                    )
+                    report.calibration_end_utc = cutoff_iso
+
                 report.cohort_selection_cutoff_utc = cutoff_iso
                 report.cohort_selection_calibration_fraction = cal_frac
 
@@ -1811,6 +1865,107 @@ class FeatureEngineeringReport:
     regime_counts: Dict[str, int]
     regime_transition_matrix: Dict[str, Dict[str, int]]
     total_regime_switches: int
+    misaligned_horizon_rows_rejected: int = 0
+    total_rows_audited: int = 0
+    misaligned_horizon_rows_found: int = 0
+
+
+def audit_physical_horizon_spacing(
+    feature_parquet_path: Path,
+    view_parquet_path: Optional[Path] = None,
+    slot_seconds: int = 1800,
+    horizon_steps: int = 6,
+) -> Dict[str, Any]:
+    """
+    RC-02: Verify via DuckDB SQL window functions (`LEAD(din_instante, h) OVER w`)
+    that every emitted row satisfies exact physical horizon timestamp spacing:
+        epoch(LEAD(din_instante, h) OVER w) - epoch(din_instante) = h * slot_seconds
+    for all h in {1, ..., horizon_steps}.
+    When `view_parquet_path` is provided, every emitted feature row (including the
+    final H rows of the feature store) is audited against the complete view series.
+    """
+    con = duckdb.connect(database=":memory:")
+    try:
+        feat_posix = feature_parquet_path.resolve().as_posix().replace("'", "''")
+        if horizon_steps <= 0:
+            total_rows = int(
+                con.execute(f"SELECT COUNT(*) FROM read_parquet('{feat_posix}')").fetchone()[0]
+            )
+            return {
+                "total_rows_audited": total_rows,
+                "exact_aligned_rows": total_rows,
+                "misaligned_horizon_rows_found": 0,
+                "slot_seconds": int(slot_seconds),
+                "horizon_steps": int(horizon_steps),
+                "audit_source": "feature_store_horizon_0",
+            }
+
+        lead_cols = ",\n               ".join(
+            f"epoch(LEAD(din_instante, {h}) OVER w) - epoch(din_instante) AS d{h}"
+            for h in range(1, horizon_steps + 1)
+        )
+        ok_cond = " AND ".join(
+            f"v.d{h} = {h * int(slot_seconds)}" for h in range(1, horizon_steps + 1)
+        )
+        bad_cond = " OR ".join(
+            f"(v.d{h} IS NULL OR v.d{h} != {h * int(slot_seconds)})"
+            for h in range(1, horizon_steps + 1)
+        )
+
+        if view_parquet_path is not None and view_parquet_path.exists():
+            view_posix = view_parquet_path.resolve().as_posix().replace("'", "''")
+            sql = f"""
+            WITH v AS (
+                SELECT entity_id, din_instante,
+                       {lead_cols}
+                FROM read_parquet('{view_posix}')
+                WINDOW w AS (PARTITION BY entity_id ORDER BY din_instante)
+            )
+            SELECT
+                COUNT(*) AS total_rows_audited,
+                COUNT(*) FILTER (WHERE {ok_cond}) AS exact_aligned_rows,
+                COUNT(*) FILTER (WHERE {bad_cond}) AS misaligned_horizon_rows_found
+            FROM read_parquet('{feat_posix}') f
+            LEFT JOIN v
+              ON f.entity_id = v.entity_id AND f.din_instante = v.din_instante
+            """
+            audit_source = "feature_joined_to_view_duckdb_lead"
+        else:
+            ok_inner = " AND ".join(
+                f"d{h} = {h * int(slot_seconds)}" for h in range(1, horizon_steps + 1)
+            )
+            bad_inner = " OR ".join(
+                f"(d{h} IS NULL OR d{h} != {h * int(slot_seconds)})"
+                for h in range(1, horizon_steps + 1)
+            )
+            sql = f"""
+            WITH v AS (
+                SELECT entity_id, din_instante,
+                       {lead_cols},
+                       ROW_NUMBER() OVER (PARTITION BY entity_id ORDER BY din_instante DESC) AS rev_rn
+                FROM read_parquet('{feat_posix}')
+                WINDOW w AS (PARTITION BY entity_id ORDER BY din_instante)
+            )
+            SELECT
+                COUNT(*) FILTER (WHERE rev_rn > {horizon_steps}) AS total_rows_audited,
+                COUNT(*) FILTER (WHERE rev_rn > {horizon_steps} AND {ok_inner}) AS exact_aligned_rows,
+                COUNT(*) FILTER (WHERE rev_rn > {horizon_steps} AND ({bad_inner})) AS misaligned_horizon_rows_found
+            FROM v
+            """
+            audit_source = "feature_store_internal_duckdb_lead"
+
+        row = con.execute(sql).fetchone()
+        assert row is not None
+        return {
+            "total_rows_audited": int(row[0]),
+            "exact_aligned_rows": int(row[1]),
+            "misaligned_horizon_rows_found": int(row[2]),
+            "slot_seconds": int(slot_seconds),
+            "horizon_steps": int(horizon_steps),
+            "audit_source": audit_source,
+        }
+    finally:
+        con.close()
 
 
 class _EntityCausalState:
@@ -2098,6 +2253,7 @@ class PrequentialFeatureEngineer:
         memory_monitor: MemoryMonitor,
         horizon_steps: int = 6,
         warmup_steps: int = 1,
+        slot_seconds: int = 1800,
     ) -> None:
         if horizon_steps < 0:
             raise ValueError("horizon_steps must be >= 0")
@@ -2107,6 +2263,7 @@ class PrequentialFeatureEngineer:
         self.memory_monitor = memory_monitor
         self.horizon_steps = horizon_steps
         self.warmup_steps = warmup_steps
+        self.slot_seconds = int(slot_seconds)
 
     def materialize(
         self,
@@ -2130,6 +2287,8 @@ class PrequentialFeatureEngineer:
         trans_counts = np.zeros((NUM_REGIMES, NUM_REGIMES), dtype=np.int64)
         regime_totals = np.zeros(NUM_REGIMES, dtype=np.int64)
         total_timesteps = 0
+        misaligned_horizon_rows_rejected = 0
+        slot_interval_us = int(self.slot_seconds) * 1_000_000
         entities_seen: set[str] = set()
 
         # Pending output batch buffers (flushed every ARROW_BATCH_ROWS rows)
@@ -2273,28 +2432,39 @@ class PrequentialFeatureEngineer:
 
                             # When we have horizon_steps future observations buffered
                             # (or immediately when horizon_steps == 0), pop the oldest
-                            # record and attach its exact y(t+1..t+H) and true_gnra_mw_t_plus_1.
+                            # record and verify exact physical horizon timestamp spacing
+                            # (RC-02) before attaching y(t+1..t+H) and true_gnra_mw_t_plus_1.
                             if len(pending_emits) > self.horizon_steps:
                                 oldest = pending_emits.pop(0)
                                 s_i, t_u, e_id, x_v, ym_v, yr_v, pr_v, tr_v = oldest
-                                out_step.append(s_i)
-                                out_ts.append(t_u)
-                                out_entity.append(e_id)
-                                out_x.append(x_v)
-                                out_y_mw.append(ym_v)
-                                out_y_ratio.append(yr_v)
-                                for h in range(self.horizon_steps):
-                                    out_y_h[h].append(pending_emits[h][5])  # y_ratio at t + (h+1)
-                                # Retrospective physical realized GNRa at t+1 for EconomicDispatchOracle
-                                gnra_t1_v = pending_emits[0][4] if self.horizon_steps >= 1 else 0.0
-                                out_true_gnra_t1.append(gnra_t1_v)
-                                out_prev_reg.append(pr_v)
-                                out_true_reg.append(tr_v)
-                                trans_counts[pr_v, tr_v] += 1
-                                regime_totals[tr_v] += 1
-                                total_timesteps += 1
-                                if len(out_step) >= ARROW_BATCH_ROWS:
-                                    flush(writer)
+                                horizon_aligned = True
+                                if self.horizon_steps > 0 and slot_interval_us > 0:
+                                    for h in range(self.horizon_steps):
+                                        expected_delta_us = (h + 1) * slot_interval_us
+                                        if (pending_emits[h][1] - t_u) != expected_delta_us:
+                                            horizon_aligned = False
+                                            break
+                                if not horizon_aligned:
+                                    misaligned_horizon_rows_rejected += 1
+                                else:
+                                    out_step.append(s_i)
+                                    out_ts.append(t_u)
+                                    out_entity.append(e_id)
+                                    out_x.append(x_v)
+                                    out_y_mw.append(ym_v)
+                                    out_y_ratio.append(yr_v)
+                                    for h in range(self.horizon_steps):
+                                        out_y_h[h].append(pending_emits[h][5])  # y_ratio at t + (h+1)
+                                    # Retrospective physical realized GNRa at t+1 for EconomicDispatchOracle
+                                    gnra_t1_v = pending_emits[0][4] if self.horizon_steps >= 1 else 0.0
+                                    out_true_gnra_t1.append(gnra_t1_v)
+                                    out_prev_reg.append(pr_v)
+                                    out_true_reg.append(tr_v)
+                                    trans_counts[pr_v, tr_v] += 1
+                                    regime_totals[tr_v] += 1
+                                    total_timesteps += 1
+                                    if len(out_step) >= ARROW_BATCH_ROWS:
+                                        flush(writer)
 
                         # 2) ONLY NOW observe step t into causal state for future step t+1!
                         state.update(
@@ -2382,6 +2552,15 @@ class PrequentialFeatureEngineer:
         }
         total_switches = int(trans_counts.sum() - np.trace(trans_counts))
         sha256_hex = compute_file_sha256(output_feature_path)
+        horizon_audit = audit_physical_horizon_spacing(
+            feature_parquet_path=output_feature_path,
+            view_parquet_path=view_parquet_path,
+            slot_seconds=self.slot_seconds,
+            horizon_steps=self.horizon_steps,
+        )
+        assert horizon_audit["misaligned_horizon_rows_found"] == 0, (
+            f"RC-02 physical horizon spacing audit failed: {horizon_audit}"
+        )
         self.memory_monitor.assert_within_budget("feature_engineering_done")
 
         self.logger.info(
@@ -2392,6 +2571,8 @@ class PrequentialFeatureEngineer:
                     "total_timesteps": total_timesteps,
                     "entities": len(entities_seen),
                     "total_regime_switches": total_switches,
+                    "misaligned_horizon_rows_rejected": misaligned_horizon_rows_rejected,
+                    "misaligned_horizon_rows_found": horizon_audit["misaligned_horizon_rows_found"],
                 }
             },
         )
@@ -2404,6 +2585,9 @@ class PrequentialFeatureEngineer:
             regime_counts=regime_counts_dict,
             regime_transition_matrix=matrix_dict,
             total_regime_switches=total_switches,
+            misaligned_horizon_rows_rejected=misaligned_horizon_rows_rejected,
+            total_rows_audited=int(horizon_audit["total_rows_audited"]),
+            misaligned_horizon_rows_found=int(horizon_audit["misaligned_horizon_rows_found"]),
         )
 
 
@@ -2790,7 +2974,7 @@ class AuditTelemetry:
 
         manifest: Dict[str, Any] = {
             "project": "F3-Edge (Hypothesis H3)",
-            "pipeline_version": "1.1.0-rc1",
+            "pipeline_version": "1.1.0-rc2",
             "ons_data_dictionary_version": "v1.5 (Sept 2026)",
             "generated_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             "seed": seed,
@@ -2806,7 +2990,17 @@ class AuditTelemetry:
             },
             "cohort_selection_cutoff_utc": reconcile_report.cohort_selection_cutoff_utc,
             "cohort_selection_calibration_fraction": reconcile_report.cohort_selection_calibration_fraction,
+            "calibration_end_utc": reconcile_report.calibration_end_utc,
+            "purged_embargo_start_utc": reconcile_report.purged_embargo_start_utc,
+            "eval_start_utc": reconcile_report.eval_start_utc,
             "selected_entities": reconcile_report.selected_entities,
+            "physical_horizon_audit": {
+                "total_rows_audited": int(feature_report.total_rows_audited),
+                "misaligned_horizon_rows_found": int(feature_report.misaligned_horizon_rows_found),
+                "misaligned_horizon_rows_rejected": int(feature_report.misaligned_horizon_rows_rejected),
+                "slot_seconds": 1800,
+                "horizon_steps": int(feature_report.horizon_steps),
+            },
             "feature_names": list(FEATURE_NAMES),
             "target_names": list(get_target_names(feature_report.horizon_steps)),
             "regime_labels": {str(i): name for i, name in enumerate(REGIME_NAMES)},
@@ -3033,6 +3227,8 @@ def run_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
         granularity=args.granularity,
         top_n=args.top_n,
         calibration_fraction=args.calibration_fraction,
+        warmup_steps=args.warmup_steps,
+        horizon_steps=args.horizon_steps,
     )
     stage_timings["reconcile"] = time.perf_counter() - st
 
