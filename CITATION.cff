@@ -36,14 +36,17 @@ abstract: >-
   (98,080 plant-level and 145,397 state-level blind steps) plus a supplementary
   synthetic urban mobility stress test parameterized by São Paulo (SPTrans/CET-SP)
   bus-corridor operational characteristics (32,264 blind steps, true 96-slot 24-hour
-  diurnal lag, trained from scratch), F3-Metabolic-Optim passes predefined Frugality
-  and 3-seed-mean Zero-Replay Stability gates (81.1%-86.0% avoided updates,
+  diurnal lag, trained from scratch), F3-Metabolic-Optim meets the predefined
+  computational frugality and three-seed mean stability criteria without replay
+  (81.1%-86.0% avoided updates,
   82.7%-97.4% M1 reduction vs. calibrated Online-Adam, 6.01%-9.94% 3-seed mean
   regime-revisit forgetting RRF+, with State Seed 137 at 13.81%) and achieves the
   highest illustrative REDATA dispatch net value among primary learned baseline
   controllers (R$ 18.38M across 8x10 MW complexes, 57.32% of oracle; comparable to
-  Naive-Persistence at 57.47%), while honestly reporting Gate 3 (Predictive Parity)
-  as NO-GO relative to fairly tuned Experience-Replay-500 and Naive-Persistence.
+  Naive-Persistence at 57.47%). The predictive parity criterion was not met.
+  On the ONS plant-level benchmark, Active MAE was 0.0788 ± 0.0036 for F3-Edge,
+  0.0503 for calibrated Experience-Replay-500, and 0.0523 for Naive-Persistence.
+  These results characterize the stability–plasticity trade-off.
 references:
   - type: article
     title: "F3-AGI v4.0: Bioenergetically-Gated Active Inference, Metaplastic Preconditioning, and Residual Program Synthesis for Sample-Efficient Abstract Reasoning"
