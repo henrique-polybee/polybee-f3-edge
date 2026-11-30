@@ -1,8 +1,8 @@
 {
   "project": "F3-Edge (Hypothesis H3)",
-  "pipeline_version": "1.0.0",
+  "pipeline_version": "1.1.0-rc2",
   "ons_data_dictionary_version": "v1.5 (Sept 2026)",
-  "generated_at_utc": "2026-11-29T15:00:54+00:00",
+  "generated_at_utc": "2026-11-29T21:40:10+00:00",
   "seed": 42,
   "run_config": {
     "mode": "process",
@@ -11,8 +11,21 @@
     "start_ym": "2025-11",
     "end_ym": "2026-10",
     "horizon_steps": 6,
-    "feature_dim": 64
+    "feature_dim": 64,
+    "global_sort_order": "(din_instante ASC, entity_id ASC)"
   },
+  "cohort_selection_cutoff_utc": "2026-02-18 08:00:00",
+  "cohort_selection_calibration_fraction": 0.3,
+  "selected_entities": [
+    "CJU_BASAR",
+    "CJU_MGARN",
+    "CJU_MGJAN",
+    "CJU_RN4EMSD",
+    "CJU_RN5ESMA",
+    "CJU_RN5ESMB",
+    "CJU_RNCAJ1",
+    "CJU_RNRDV"
+  ],
   "feature_names": [
     "lag1_ratio",
     "lag2_ratio",
@@ -880,53 +893,53 @@
     "val_geracaonaorealizadaapurada_backfilled": 2535535
   },
   "regime_counts": {
-    "UNCONSTRAINED": 71949,
-    "REL_LOC": 5876,
-    "REL_SIS": 902,
-    "CNF": 27059,
-    "ENE": 34318,
+    "UNCONSTRAINED": 80228,
+    "REL_LOC": 1555,
+    "REL_SIS": 1857,
+    "CNF": 18079,
+    "ENE": 38385,
     "PAR": 0
   },
-  "total_regime_switches": 6521,
+  "total_regime_switches": 6781,
   "regime_transition_matrix": {
     "UNCONSTRAINED": {
-      "UNCONSTRAINED": 69517,
-      "REL_LOC": 87,
-      "REL_SIS": 61,
-      "CNF": 815,
-      "ENE": 1472,
+      "UNCONSTRAINED": 77449,
+      "REL_LOC": 97,
+      "REL_SIS": 186,
+      "CNF": 702,
+      "ENE": 1792,
       "PAR": 0
     },
     "REL_LOC": {
-      "UNCONSTRAINED": 84,
-      "REL_LOC": 5651,
-      "REL_SIS": 6,
-      "CNF": 55,
-      "ENE": 74,
+      "UNCONSTRAINED": 86,
+      "REL_LOC": 1342,
+      "REL_SIS": 5,
+      "CNF": 39,
+      "ENE": 80,
       "PAR": 0
     },
     "REL_SIS": {
-      "UNCONSTRAINED": 63,
+      "UNCONSTRAINED": 117,
       "REL_LOC": 1,
-      "REL_SIS": 720,
+      "REL_SIS": 1547,
       "CNF": 47,
-      "ENE": 71,
+      "ENE": 145,
       "PAR": 0
     },
     "CNF": {
-      "UNCONSTRAINED": 660,
-      "REL_LOC": 42,
-      "REL_SIS": 68,
-      "CNF": 25643,
-      "ENE": 649,
+      "UNCONSTRAINED": 608,
+      "REL_LOC": 24,
+      "REL_SIS": 53,
+      "CNF": 17008,
+      "ENE": 391,
       "PAR": 0
     },
     "ENE": {
-      "UNCONSTRAINED": 1625,
-      "REL_LOC": 95,
-      "REL_SIS": 47,
-      "CNF": 499,
-      "ENE": 32052,
+      "UNCONSTRAINED": 1968,
+      "REL_LOC": 91,
+      "REL_SIS": 66,
+      "CNF": 283,
+      "ENE": 35977,
       "PAR": 0
     },
     "PAR": {
@@ -969,14 +982,15 @@
     "data\\processed\\ons_curtailment_unified.parquet\\id_subsistema=NE\\part-00000.parquet": "ce243112555ff586b5908296111a05077e443746937317eb410d41fde454b5c3",
     "data\\processed\\ons_curtailment_unified.parquet\\id_subsistema=S\\part-00000.parquet": "d8d63cd51c8ad68ac4270fe94be0ebac1957ba7fb90053e356f0a7832f6c0312",
     "data\\processed\\ons_curtailment_unified.parquet\\id_subsistema=SE\\part-00000.parquet": "214df35dcc3079c3f320d6344bde2a94063f34540bc09e8f898cf5e4a26e56e3",
-    "data\\processed\\ons_view_plant.parquet": "59fa7abf42cf61cdae821059e5dbcab6c03985274986baa8bfc00b0be40751ec",
-    "data\\processed\\ons_features_plant.parquet": "3ae05b6f2085550efe58e29b11aae58b65b976d1f73c8a8d299c88f5b0b2302b"
+    "data\\processed\\ons_view_plant.parquet": "a11bef24362568e666c514ae6e17c405a0979288cdf993f16ca16e64e7994979",
+    "data\\processed\\ons_features_plant.parquet": "92f482213c9203db32b03fc132144fe0a0f8d8aea40bac9d62e0980594bdf216"
   },
   "stream_verification": {
     "steps_verified": 2000,
     "dtype_float32_int8_ok": true,
     "all_finite_ok": true,
     "microbatch_ok": true,
+    "global_timestamp_monotonic_ok": true,
     "x_shape": [
       64
     ],
@@ -985,26 +999,193 @@
     ]
   },
   "memory_telemetry": {
-    "peak_rss_mb": 390.84,
-    "current_rss_mb": 206.395,
+    "peak_rss_mb": 318.961,
+    "current_rss_mb": 215.871,
     "budget_mb": 800.0,
     "within_budget": true,
     "measurement_backend": "psutil",
     "stage_peaks_mb": {
-      "init": 64.805,
-      "reconcile_plan": 94.422,
-      "reconcile_write_unified": 142.352,
-      "reconcile_write_view": 390.84,
-      "feature_engineering": 209.016,
-      "feature_engineering_done": 185.449,
-      "stream_verification": 206.395,
-      "final": 206.395
+      "init": 65.52,
+      "reconcile_plan": 94.316,
+      "reconcile_write_unified": 150.77,
+      "reconcile_write_view": 144.938,
+      "feature_engineering": 205.906,
+      "feature_global_sort": 318.961,
+      "feature_engineering_done": 215.023,
+      "stream_verification": 215.871,
+      "final": 215.871
     }
   },
-  "execution_time_seconds": 105.763,
+  "execution_time_seconds": 103.6285,
   "stage_timings_seconds": {
-    "reconcile": 56.6851,
-    "feature_engineering": 48.9524,
-    "stream_verification": 0.1145
+    "reconcile": 58.1533,
+    "feature_engineering": 45.3792,
+    "stream_verification": 0.0842
+  },
+  "calibration_end_utc": "2026-02-18 08:00:00",
+  "purged_embargo_start_utc": "2026-02-18 08:30:00",
+  "eval_start_utc": "2026-02-18 11:00:00",
+  "rc01_cutoff_equivalence_audit": {
+    "unified_cutoff_utc": "2026-02-18 08:00:00",
+    "prior_rc1_cutoff_utc": "2026-02-18 11:30:00",
+    "top8_identical": true,
+    "top12_rank_order_identical": true,
+    "parquet_sha256_preserved": "92f482213c9203db32b03fc132144fe0a0f8d8aea40bac9d62e0980594bdf216",
+    "top12_at_2026_02_18_08_00_utc": [
+      {
+        "rank": 1,
+        "id_ons": "CJU_MGJAN",
+        "cumulative_gnra_mwh": 219878.94,
+        "slots": 5249
+      },
+      {
+        "rank": 2,
+        "id_ons": "CJU_RN5ESMA",
+        "cumulative_gnra_mwh": 216953.48,
+        "slots": 5249
+      },
+      {
+        "rank": 3,
+        "id_ons": "CJU_MGARN",
+        "cumulative_gnra_mwh": 184140.72,
+        "slots": 5249
+      },
+      {
+        "rank": 4,
+        "id_ons": "CJU_RN5ESMB",
+        "cumulative_gnra_mwh": 183325.18,
+        "slots": 5249
+      },
+      {
+        "rank": 5,
+        "id_ons": "CJU_RNCAJ1",
+        "cumulative_gnra_mwh": 178562.34,
+        "slots": 5249
+      },
+      {
+        "rank": 6,
+        "id_ons": "CJU_RNRDV",
+        "cumulative_gnra_mwh": 172620.1,
+        "slots": 5249
+      },
+      {
+        "rank": 7,
+        "id_ons": "CJU_BASAR",
+        "cumulative_gnra_mwh": 158627.29,
+        "slots": 5249
+      },
+      {
+        "rank": 8,
+        "id_ons": "CJU_RN4EMSD",
+        "cumulative_gnra_mwh": 144307.59,
+        "slots": 5249
+      },
+      {
+        "rank": 9,
+        "id_ons": "CJU_RNSAG",
+        "cumulative_gnra_mwh": 142553.31,
+        "slots": 5249
+      },
+      {
+        "rank": 10,
+        "id_ons": "CJU_MGVST1",
+        "cumulative_gnra_mwh": 130581.71,
+        "slots": 5249
+      },
+      {
+        "rank": 11,
+        "id_ons": "CJU_RNUVT",
+        "cumulative_gnra_mwh": 120266.16,
+        "slots": 5249
+      },
+      {
+        "rank": 12,
+        "id_ons": "CJU_RNRVE",
+        "cumulative_gnra_mwh": 117083.11,
+        "slots": 5249
+      }
+    ],
+    "top12_at_2026_02_18_11_30_utc": [
+      {
+        "rank": 1,
+        "id_ons": "CJU_MGJAN",
+        "cumulative_gnra_mwh": 220985.31,
+        "slots": 5256
+      },
+      {
+        "rank": 2,
+        "id_ons": "CJU_RN5ESMA",
+        "cumulative_gnra_mwh": 217251.45,
+        "slots": 5256
+      },
+      {
+        "rank": 3,
+        "id_ons": "CJU_MGARN",
+        "cumulative_gnra_mwh": 184974.88,
+        "slots": 5256
+      },
+      {
+        "rank": 4,
+        "id_ons": "CJU_RN5ESMB",
+        "cumulative_gnra_mwh": 183555.96,
+        "slots": 5256
+      },
+      {
+        "rank": 5,
+        "id_ons": "CJU_RNCAJ1",
+        "cumulative_gnra_mwh": 178643.74,
+        "slots": 5256
+      },
+      {
+        "rank": 6,
+        "id_ons": "CJU_RNRDV",
+        "cumulative_gnra_mwh": 172959.89,
+        "slots": 5256
+      },
+      {
+        "rank": 7,
+        "id_ons": "CJU_BASAR",
+        "cumulative_gnra_mwh": 158752.93,
+        "slots": 5256
+      },
+      {
+        "rank": 8,
+        "id_ons": "CJU_RN4EMSD",
+        "cumulative_gnra_mwh": 144488.44,
+        "slots": 5256
+      },
+      {
+        "rank": 9,
+        "id_ons": "CJU_RNSAG",
+        "cumulative_gnra_mwh": 142852.48,
+        "slots": 5256
+      },
+      {
+        "rank": 10,
+        "id_ons": "CJU_MGVST1",
+        "cumulative_gnra_mwh": 131029.9,
+        "slots": 5256
+      },
+      {
+        "rank": 11,
+        "id_ons": "CJU_RNUVT",
+        "cumulative_gnra_mwh": 120567.84,
+        "slots": 5256
+      },
+      {
+        "rank": 12,
+        "id_ons": "CJU_RNRVE",
+        "cumulative_gnra_mwh": 117377.6,
+        "slots": 5256
+      }
+    ]
+  },
+  "physical_horizon_audit": {
+    "total_rows_audited": 140104,
+    "exact_aligned_rows": 140104,
+    "misaligned_horizon_rows_found": 0,
+    "slot_seconds": 1800,
+    "horizon_steps": 6,
+    "audit_source": "feature_joined_to_view_duckdb_lead"
   }
 }

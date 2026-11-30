@@ -362,3 +362,224 @@ def test_ckan_discovery_and_streaming_download_mocked(tmp_path: Path) -> None:
     assert dest.exists()
     assert sha_hex == expected_sha
     assert pipe.compute_file_sha256(dest) == expected_sha
+
+
+def test_calibration_only_cohort_selection_no_blind_eval_leakage(tmp_path: Path) -> None:
+    """
+    CR-02: Top-N plant selection must depend ONLY on the first 30% chronological
+    calibration window. Massively inflating curtailment of Plant B in the 70%
+    blind eval period MUST NOT cause Plant B to overtake Plant A.
+    """
+    raw_dir = tmp_path / "raw"
+    proc_dir = tmp_path / "proc"
+    raw_dir.mkdir()
+
+    n_slots = 100
+    t0 = dt.datetime(2026, 9, 1, 0, 0, 0)
+    rows_a_ts = [t0 + dt.timedelta(minutes=30 * i) for i in range(n_slots)]
+
+    # Plant A: high curtailment (50 MW) in first 30% calibration, 0 MW after
+    # Plant B: low curtailment (5 MW) in first 30% calibration, HUGE (500 MW) in 70% blind eval!
+    gnra_a = [50.0 if i < 30 else 0.0 for i in range(n_slots)]
+    gnra_b = [5.0 if i < 30 else 500.0 for i in range(n_slots)]
+
+    all_ids = ["PLANT_A"] * n_slots + ["PLANT_B"] * n_slots
+    all_ts = rows_a_ts + rows_a_ts
+    all_gnra = gnra_a + gnra_b
+    n_tot = len(all_ids)
+
+    tbl = pa.table(
+        {
+            "id_subsistema": pa.array(["NE"] * n_tot, type=pa.string()),
+            "id_estado": pa.array(["RN"] * n_tot, type=pa.string()),
+            "id_ons": pa.array(all_ids, type=pa.string()),
+            "ceg": pa.array(["CEG_1"] * n_tot, type=pa.string()),
+            "nom_usina": pa.array(all_ids, type=pa.string()),
+            "din_instante": pa.array(all_ts, type=pa.timestamp("us")),
+            "val_geracao": pa.array([20.0] * n_tot, type=pa.float32()),
+            "val_geracaolimitada": pa.array([20.0] * n_tot, type=pa.float32()),
+            "val_disponibilidade": pa.array([100.0] * n_tot, type=pa.float32()),
+            "val_geracaoreferencia": pa.array([80.0] * n_tot, type=pa.float32()),
+            "val_geracaoreferenciafinal": pa.array([80.0] * n_tot, type=pa.float32()),
+            "cod_razaorestricao": pa.array(["ENE"] * n_tot, type=pa.string()),
+            "cod_origemrestricao": pa.array(["SIS"] * n_tot, type=pa.string()),
+            "dsc_restricao": pa.array(["ENE"] * n_tot, type=pa.string()),
+            "id_pontoconexao": pa.array(["PC1"] * n_tot, type=pa.string()),
+            "nom_pontoconexao": pa.array(["SE1"] * n_tot, type=pa.string()),
+            "nom_agenteoperador": pa.array(["OP1"] * n_tot, type=pa.string()),
+            "val_geracaonaorealizadaapurada": pa.array(all_gnra, type=pa.float32()),
+            "num_minutos_rel": pa.array([0] * n_tot, type=pa.int16()),
+            "num_minutos_cnf": pa.array([0] * n_tot, type=pa.int16()),
+            "num_minutos_ene": pa.array([30] * n_tot, type=pa.int16()),
+            "num_minutos_restricao": pa.array([30] * n_tot, type=pa.int16()),
+        }
+    )
+    pq.write_table(tbl, raw_dir / "Restricoes_coff_eolicas-2026-09.parquet")
+
+    mm = pipe.MemoryMonitor(budget_mb=800.0)
+    rec = pipe.OutOfCoreReconciler(raw_dir, proc_dir, _make_logger(), mm)
+    report = rec.reconcile(
+        dataset="eolica",
+        start_ym="2026-09",
+        end_ym="2026-09",
+        granularity="plant",
+        top_n=1,
+        calibration_fraction=0.30,
+    )
+    assert report.selected_entities == ["PLANT_A"], (
+        f"Top-1 leaked from blind eval! Expected ['PLANT_A'], got {report.selected_entities}"
+    )
+    assert report.cohort_selection_cutoff_utc is not None
+
+
+def test_unified_cutoff_strictly_matches_calibration_end_and_excludes_eval(tmp_path: Path) -> None:
+    """
+    RC-01: Verify that OutOfCoreReconciler's cohort_selection_cutoff_utc equals
+    the runner's purged calibration_end_utc, strictly precedes purged_embargo_start_utc
+    and eval_start_utc, and excludes both the 6-step purged embargo and blind eval
+    when ranking Top-N plants.
+    """
+    import f3_edge_metabolic_runner as runner
+
+    raw_dir = tmp_path / "raw"
+    proc_dir = tmp_path / "proc"
+    raw_dir.mkdir()
+
+    n_slots = 200
+    t0 = dt.datetime(2026, 9, 1, 0, 0, 0)
+    ts_grid = [t0 + dt.timedelta(minutes=30 * i) for i in range(n_slots)]
+
+    # Valid feature timestamps span indices 1..193 (193 slots, span = 192 * 30m).
+    # eval_start_ts = idx 1 + floor(0.30 * 192) = idx 58.
+    # calibration_end_ts = idx 58 - 6 = idx 52.
+    # Plant A leads up to idx 52; Plant B spikes massively ONLY during embargo (53..57) and eval (>=58).
+    gnra_a = [40.0 if i <= 52 else 0.0 for i in range(n_slots)]
+    gnra_b = [10.0 if i <= 52 else 900.0 for i in range(n_slots)]
+
+    all_ids = ["PLANT_A"] * n_slots + ["PLANT_B"] * n_slots
+    all_ts = ts_grid + ts_grid
+    all_gnra = gnra_a + gnra_b
+    n_tot = len(all_ids)
+
+    tbl = pa.table(
+        {
+            "id_subsistema": pa.array(["NE"] * n_tot, type=pa.string()),
+            "id_estado": pa.array(["RN"] * n_tot, type=pa.string()),
+            "id_ons": pa.array(all_ids, type=pa.string()),
+            "ceg": pa.array(["CEG_1"] * n_tot, type=pa.string()),
+            "nom_usina": pa.array(all_ids, type=pa.string()),
+            "din_instante": pa.array(all_ts, type=pa.timestamp("us")),
+            "val_geracao": pa.array([20.0] * n_tot, type=pa.float32()),
+            "val_geracaolimitada": pa.array([20.0] * n_tot, type=pa.float32()),
+            "val_disponibilidade": pa.array([100.0] * n_tot, type=pa.float32()),
+            "val_geracaoreferencia": pa.array([80.0] * n_tot, type=pa.float32()),
+            "val_geracaoreferenciafinal": pa.array([80.0] * n_tot, type=pa.float32()),
+            "cod_razaorestricao": pa.array(["ENE"] * n_tot, type=pa.string()),
+            "cod_origemrestricao": pa.array(["SIS"] * n_tot, type=pa.string()),
+            "dsc_restricao": pa.array(["ENE"] * n_tot, type=pa.string()),
+            "id_pontoconexao": pa.array(["PC1"] * n_tot, type=pa.string()),
+            "nom_pontoconexao": pa.array(["SE1"] * n_tot, type=pa.string()),
+            "nom_agenteoperador": pa.array(["OP1"] * n_tot, type=pa.string()),
+            "val_geracaonaorealizadaapurada": pa.array(all_gnra, type=pa.float32()),
+            "num_minutos_rel": pa.array([0] * n_tot, type=pa.int16()),
+            "num_minutos_cnf": pa.array([0] * n_tot, type=pa.int16()),
+            "num_minutos_ene": pa.array([30] * n_tot, type=pa.int16()),
+            "num_minutos_restricao": pa.array([30] * n_tot, type=pa.int16()),
+        }
+    )
+    pq.write_table(tbl, raw_dir / "Restricoes_coff_eolicas-2026-09.parquet")
+
+    mm = pipe.MemoryMonitor(budget_mb=800.0)
+    rec = pipe.OutOfCoreReconciler(raw_dir, proc_dir, _make_logger(), mm)
+    report = rec.reconcile(
+        dataset="eolica",
+        start_ym="2026-09",
+        end_ym="2026-09",
+        granularity="plant",
+        top_n=1,
+        calibration_fraction=0.30,
+        warmup_steps=1,
+        horizon_steps=6,
+    )
+    assert report.selected_entities == ["PLANT_A"]
+    assert (
+        report.cohort_selection_cutoff_utc
+        == report.calibration_end_utc
+        < report.purged_embargo_start_utc
+        < report.eval_start_utc
+    )
+
+    # Materialize features and verify exact match with runner's chronological split
+    feat_path = proc_dir / "ons_features_plant.parquet"
+    eng = pipe.PrequentialFeatureEngineer(_make_logger(), mm, horizon_steps=6, warmup_steps=1)
+    eng.materialize(report.view_path, feat_path)
+    split_info = runner.compute_chronological_split_ts(
+        feat_path, calibration_fraction=0.30, embargo_steps=6, slot_seconds=1800
+    )
+    assert report.cohort_selection_cutoff_utc == split_info["calibration_end_utc"]
+    assert report.eval_start_utc == split_info["eval_start_utc"]
+    assert (
+        split_info["cohort_selection_cutoff_utc"]
+        == split_info["calibration_end_utc"]
+        < split_info["purged_embargo_start_utc"]
+        < split_info["eval_start_utc"]
+    )
+
+
+def test_missing_observation_gaps_reject_misaligned_physical_horizons(tmp_path: Path) -> None:
+    """
+    RC-02: Inject a synthetic 2-hour timestamp gap (4 missing 30-min slots) into
+    an entity stream and assert that NO row whose t+1..t+6 lookahead spans the
+    gap is emitted as a valid training/evaluation sample.
+    """
+    t0 = dt.datetime(2026, 8, 1, 0, 0, 0)
+    # 40 slots total, dropping slots 20, 21, 22, 23 (a 2-hour gap!)
+    kept_indices = [i for i in range(40) if i not in (20, 21, 22, 23)]
+    n_rows = len(kept_indices)
+    ts_list = [t0 + dt.timedelta(minutes=30 * i) for i in kept_indices]
+
+    tbl = pa.table(
+        {
+            "entity_id": pa.array(["PLANT_GAP"] * n_rows, type=pa.string()),
+            "id_subsistema": pa.array(["NE"] * n_rows, type=pa.string()).dictionary_encode().cast(pa.dictionary(pa.int16(), pa.string())),
+            "id_estado": pa.array(["RN"] * n_rows, type=pa.string()).dictionary_encode().cast(pa.dictionary(pa.int16(), pa.string())),
+            "din_instante": pa.array(ts_list, type=pa.timestamp("us")),
+            "val_geracao": pa.array(np.full(n_rows, 40.0, dtype=np.float32), type=pa.float32()),
+            "val_geracaolimitada": pa.array([40.0] * n_rows, type=pa.float32()),
+            "val_disponibilidade": pa.array(np.full(n_rows, 100.0, dtype=np.float32), type=pa.float32()),
+            "val_geracaoreferencia": pa.array(np.full(n_rows, 80.0, dtype=np.float32), type=pa.float32()),
+            "val_geracaoreferenciafinal": pa.array(np.full(n_rows, 80.0, dtype=np.float32), type=pa.float32()),
+            "val_geracaonaorealizadaapurada": pa.array(np.full(n_rows, 40.0, dtype=np.float32), type=pa.float32()),
+            "cod_razaorestricao": pa.array(["ENE"] * n_rows, type=pa.string()).dictionary_encode().cast(pa.dictionary(pa.int16(), pa.string())),
+            "cod_origemrestricao": pa.array(["SIS"] * n_rows, type=pa.string()).dictionary_encode().cast(pa.dictionary(pa.int16(), pa.string())),
+            "num_minutos_rel": pa.array(np.zeros(n_rows, dtype=np.int16), type=pa.int16()),
+            "num_minutos_cnf": pa.array(np.zeros(n_rows, dtype=np.int16), type=pa.int16()),
+            "num_minutos_ene": pa.array(np.full(n_rows, 30, dtype=np.int16), type=pa.int16()),
+            "num_minutos_restricao": pa.array(np.full(n_rows, 30, dtype=np.int16), type=pa.int16()),
+            "regime_id": pa.array(np.full(n_rows, 4, dtype=np.int8), type=pa.int8()),
+        }
+    )
+    view_path = tmp_path / "view_gap.parquet"
+    feat_path = tmp_path / "feat_gap.parquet"
+    pq.write_table(tbl, view_path)
+
+    mm = pipe.MemoryMonitor(budget_mb=800.0)
+    eng = pipe.PrequentialFeatureEngineer(_make_logger(), mm, horizon_steps=6, warmup_steps=1, slot_seconds=1800)
+    rep = eng.materialize(view_path, feat_path)
+
+    # Exactly 6 rows (original slots 14, 15, 16, 17, 18, 19) have their t+1..t+6 lookahead
+    # crossing the 2-hour gap and MUST be rejected!
+    assert rep.misaligned_horizon_rows_rejected == 6
+    assert rep.misaligned_horizon_rows_found == 0
+
+    emitted_ts = set(pq.read_table(feat_path).column("din_instante").to_pylist())
+    for bad_slot in range(14, 20):
+        assert (t0 + dt.timedelta(minutes=30 * bad_slot)) not in emitted_ts
+    # Rows whose entire t+1..t+6 stays strictly before (e.g. slot 13) or strictly after (slot 24) MUST be emitted
+    assert (t0 + dt.timedelta(minutes=30 * 13)) in emitted_ts
+    assert (t0 + dt.timedelta(minutes=30 * 24)) in emitted_ts
+
+    # Independent DuckDB SQL LEAD audit confirms 0 misaligned rows in output
+    audit = pipe.audit_physical_horizon_spacing(feat_path, view_path, slot_seconds=1800, horizon_steps=6)
+    assert audit["misaligned_horizon_rows_found"] == 0
+    assert audit["total_rows_audited"] == rep.total_timesteps

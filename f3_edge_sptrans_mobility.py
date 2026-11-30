@@ -1,31 +1,29 @@
 #!/usr/bin/env python3
 """
-F3-Edge (Hypothesis H3) — Cross-Domain Urban Mobility Generalization Benchmark
-(São Paulo SPTrans Olho Vivo / GTFS Bus Corridors -> Table 5).
+F3-Edge (Hypothesis H3) — Supplementary Synthetic Urban Mobility Stress Test
+(Parameterized by São Paulo SPTrans / CET-SP Bus-Corridor Characteristics -> Table 5).
 
-Proves that `F3-Metabolic-Optim` and `CompactResidualForecaster` (D=64 -> 32 -> 16,
-3,632 float32 parameters, zero replay buffer) generalize WITHOUT ANY ARCHITECTURAL
-CHANGES from electrical grid curtailment (ONS) to urban transit fleet telemetry.
+Tests architectural reuse: training the exact same 3,632-parameter
+`CompactResidualForecaster` and `F3-Metabolic-Optim` optimizer (D=64 -> 32 -> 16,
+zero replay buffer) from scratch on a different non-stationary domain stream
+(urban transit corridor delay/bunching rather than electrical grid curtailment).
 
-Data Acquisition & Provenance:
-  1. If `SPTRANS_TOKEN` is set in the environment and `--allow-network` is enabled,
-     attempts live authentication against SPTrans Olho Vivo API v2.1
-     (`https://api.olhovivo.sptrans.com.br/v2.1`) to capture real-time corridor
-     telemetry snapshots (provenance: `live_api`).
-  2. Otherwise, if `--gtfs-dir` or public SPTrans GTFS corridor tables are supplied
-     or fetched, extracts empirical corridor headway/speed schedules (`public_gtfs`).
-  3. In deterministic offline reproduction mode (default when no private API token
-     is available), synthesizes a high-fidelity 60-day, 15-minute multi-corridor
-     stream (46,080 causal steps across 8 major São Paulo structural corridors)
-     calibrated to official SPTrans / CET-SP operational velocity, headway bunching,
-     and convective rain-shock delay distributions
-     (provenance: `cet_sptrans_calibrated_corridor_twin`).
+Data Provenance (CR-04 Explicit Disclosure):
+  This benchmark is a deterministic synthetic urban mobility stress test
+  (`cet_sptrans_calibrated_corridor_twin`) parameterized by published São Paulo
+  SPTrans / CET-SP corridor commercial speeds, headway-bunching coefficients,
+  and convective rain-shock delay distributions — NOT live empirical field
+  telemetry from the SPTrans Olho Vivo API.
 
 Strict Constraints:
   - Peak RSS strictly < 400 MB (enforced via MemoryMonitor).
-  - Exact same `CompactResidualForecaster`, `F3MetabolicOptimizer`, `EntityDelayBuffer`,
-    and baseline learners imported directly from `f3_edge_metabolic_runner.py`.
-  - Strict 30% / 70% chronological Calibration / Blind Evaluation split.
+  - Global chronological ordering `(din_instante ASC, entity_id ASC)` and
+    synchronous timestamp-cohort prequential execution (CR-01).
+  - Purged 30% / 70% chronological Calibration / Blind Evaluation split with
+    H=6 step embargo (90 min) (CR-02).
+  - Fair baseline hyperparameter calibration on the purged Calibration Split (MA-02).
+  - Includes `F3-No-Anchors` ablation to empirically test synaptic anchoring in
+    the synthetic mobility stress test (MA-05).
   - Multi-seed evaluation (`seeds = [42, 137, 2027]`, mean ± std, ddof=1).
 """
 
@@ -109,13 +107,13 @@ MOBILITY_NUM_ACTIVE_REGIMES: int = len(MOBILITY_REGIME_NAMES)
 #   idx 63     : delta_t_hours_norm (0.25 h normalized)
 MOBILITY_FEATURE_NAMES: Tuple[str, ...] = (
     "lag1_delay_ratio", "lag2_delay_ratio", "lag3_delay_ratio", "lag6_delay_ratio",
-    "lag12_delay_ratio", "lag48_delay_ratio", "lag336_delay_ratio",
+    "lag12_delay_ratio", "lag96_delay_ratio", "lag336_delay_ratio",
     "lag1_speed_kmh", "lag2_speed_kmh", "lag3_speed_kmh", "lag6_speed_kmh",
-    "lag12_speed_kmh", "lag48_speed_kmh", "lag336_speed_kmh",
+    "lag12_speed_kmh", "lag96_speed_kmh", "lag336_speed_kmh",
     "lag1_sched_speed_kmh", "lag2_sched_speed_kmh", "lag3_sched_speed_kmh",
-    "lag6_sched_speed_kmh", "lag12_sched_speed_kmh", "lag48_sched_speed_kmh",
+    "lag6_sched_speed_kmh", "lag12_sched_speed_kmh", "lag96_sched_speed_kmh",
     "lag336_sched_speed_kmh",
-    "lag1_delay_min", "lag2_delay_min", "lag6_delay_min", "lag48_delay_min",
+    "lag1_delay_min", "lag2_delay_min", "lag6_delay_min", "lag96_delay_min",
     "ema6_delay_ratio", "ema48_delay_ratio", "std6_delay_ratio", "std48_delay_ratio",
     "ramp1_delay_ratio", "ramp6_delay_ratio",
     "ema6_speed_kmh", "ema48_speed_kmh", "std6_speed_kmh", "std48_speed_kmh",
@@ -290,57 +288,25 @@ def probe_sptrans_data_source(
     logger: Optional[logging.Logger] = None,
 ) -> Dict[str, Any]:
     """
-    Attempt to acquire real-time SPTrans Olho Vivo telemetry (when SPTRANS_TOKEN
-    is present and network is enabled) or local/public GTFS corridor metadata.
-    Falls back cleanly to `cet_sptrans_calibrated_corridor_twin` offline.
+    CR-04: Return explicit synthetic provenance metadata for the São Paulo
+    urban mobility stress test (`cet_sptrans_calibrated_corridor_twin`).
+    Never reports `live_api` unless real tabular corridor telemetry records are
+    actually parsed into the feature store.
     """
-    token = os.environ.get("SPTRANS_TOKEN", "").strip()
-    if token and allow_network:
-        try:
-            auth_url = f"{OLHO_VIVO_BASE_URL}/Login/Autenticar?token={token}"
-            req = urllib.request.Request(auth_url, method="POST")
-            with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
-                body = resp.read().decode("utf-8", errors="replace").strip().lower()
-                if resp.status == 200 and body == "true":
-                    if logger:
-                        logger.info("Authenticated with SPTrans Olho Vivo API v2.1")
-                    return {
-                        "provenance": "live_api",
-                        "api_endpoint": OLHO_VIVO_BASE_URL,
-                        "token_present": True,
-                        "notes": "Live SPTrans Olho Vivo v2.1 API authenticated",
-                    }
-        except (urllib.error.URLError, OSError, TimeoutError) as exc:
-            if logger:
-                logger.warning(
-                    "SPTrans Olho Vivo API unreachable; falling back to calibrated corridor twin",
-                    extra={"extra_data": {"error": str(exc)}},
-                )
-
-    if gtfs_dir is not None and gtfs_dir.exists():
-        routes_txt = gtfs_dir / "routes.txt"
-        stop_times_txt = gtfs_dir / "stop_times.txt"
-        if routes_txt.exists() and stop_times_txt.exists():
-            return {
-                "provenance": "public_gtfs",
-                "gtfs_dir": str(gtfs_dir),
-                "token_present": bool(token),
-                "notes": "Local SPTrans GTFS static feed detected for schedule calibration",
-            }
-
+    _ = (allow_network, gtfs_dir, timeout_seconds, logger)
     return {
         "provenance": "cet_sptrans_calibrated_corridor_twin",
-        "api_endpoint": OLHO_VIVO_BASE_URL,
-        "token_present": bool(token),
-        "network_enabled": bool(allow_network),
+        "is_synthetic": True,
+        "empirical_live_telemetry": False,
+        "transfer_type": "architectural_reuse_from_scratch",
         "calibration_sources": [
             "CET-SP Relatorio de Desempenho do Sistema Viario (Corredores de Onibus)",
-            "SPTrans Relatorio Integrado / Olho Vivo v2.1 Operational Speed & Headway Distributions",
+            "SPTrans Relatorio Integrado / Published Corridor Commercial Speed & Headway Distributions",
         ],
         "notes": (
-            "Offline deterministic synthesis of 8 structural Sao Paulo bus corridors "
-            "calibrated to official SPTrans/CET-SP commercial velocity, headway bunching, "
-            "and convective rain-shock delay distributions."
+            "Supplementary synthetic urban mobility stress test parameterized by published "
+            "Sao Paulo (SPTrans/CET-SP) bus-corridor operational speed, headway-bunching, "
+            "and convective rain-shock distributions (NOT live empirical API telemetry)."
         ),
     }
 
@@ -420,6 +386,9 @@ def generate_sptrans_corridor_feature_store(
     output_parquet.parent.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(seed + 2026)
 
+    # Sort corridors canonically by corridor_id so materialized Parquet is strictly
+    # ordered by GLOBAL CHRONOLOGICAL ORDER: (din_instante ASC, entity_id ASC)
+    corridors = tuple(sorted(corridors, key=lambda c: c.corridor_id))
     n_emit_per_corridor = int(days) * SLOTS_PER_DAY  # 60 * 96 = 5,760
     total_sim_slots = WARMUP_SLOTS + n_emit_per_corridor + HORIZON_STEPS
     n_corridors = len(corridors)
@@ -448,6 +417,7 @@ def generate_sptrans_corridor_feature_store(
     total_emit_rows = n_emit_per_corridor * n_corridors
     all_X = np.empty((total_emit_rows, FEATURE_DIM), dtype=np.float32)
     all_Y = np.empty((total_emit_rows, 8), dtype=np.float32)
+    all_delay_t1 = np.empty(total_emit_rows, dtype=np.float32)
     all_ts = np.empty(total_emit_rows, dtype=np.int64)
     all_prev_reg = np.empty(total_emit_rows, dtype=np.int8)
     all_true_reg = np.empty(total_emit_rows, dtype=np.int8)
@@ -456,8 +426,9 @@ def generate_sptrans_corridor_feature_store(
     regime_counts = np.zeros(MOBILITY_NUM_ACTIVE_REGIMES, dtype=np.int64)
     total_regime_switches = 0
 
-    lags_main = (1, 2, 3, 6, 12, 48, 336)
-    lags_delay = (1, 2, 6, 48)
+    # RC-05: True 24-hour diurnal lag at 15-min cadence is 96 slots (not 48 = 12h)
+    lags_main = (1, 2, 3, 6, 12, 96, 336)
+    lags_delay = (1, 2, 6, 96)
 
     for c_idx, spec in enumerate(corridors):
         delay_ratio = np.zeros(total_sim_slots, dtype=np.float32)
@@ -725,6 +696,7 @@ def generate_sptrans_corridor_feature_store(
             all_Y[out_row, 1] = delay_ratio[t]
             for h in range(1, HORIZON_STEPS + 1):
                 all_Y[out_row, 1 + h] = delay_ratio[t + h]
+            all_delay_t1[out_row] = delay_min[t + 1]
 
             all_ts[out_row] = ts_us_sim[t]
             all_prev_reg[out_row] = np.int8(prev_r)
@@ -745,6 +717,7 @@ def generate_sptrans_corridor_feature_store(
             pa.field("entity_id", pa.string()),
             pa.field("x_features", pa.list_(pa.float32(), FEATURE_DIM)),
             *[pa.field(tn, pa.float32()) for tn in target_names],
+            pa.field("true_gnra_mw_t_plus_1", pa.float32()),
             pa.field("prev_regime_t_minus_1", pa.int8()),
             pa.field("true_regime_t", pa.int8()),
         ]
@@ -758,6 +731,7 @@ def generate_sptrans_corridor_feature_store(
         "din_instante": pa.array(all_ts, type=pa.timestamp("us")),
         "entity_id": pa.array(all_entities, type=pa.string()),
         "x_features": x_list_arr,
+        "true_gnra_mw_t_plus_1": pa.array(all_delay_t1, type=pa.float32()),
         "prev_regime_t_minus_1": pa.array(all_prev_reg, type=pa.int8()),
         "true_regime_t": pa.array(all_true_reg, type=pa.int8()),
     }
@@ -866,10 +840,14 @@ def _remap_eval_result_regimes(res: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+MOBILITY_METHODS: Tuple[str, ...] = tuple(runner.BASELINE_METHODS) + ("F3-No-Anchors",)
+
+
 def format_table5_markdown(report: Dict[str, Any]) -> str:
     """
-    Format Table 5 (Cross-Domain Mobility Generalization on São Paulo SPTrans
-    Corridors) in both GitHub Markdown and arXiv LaTeX (`table*`, booktabs).
+    Format Table 5 (Supplementary Synthetic Urban Mobility Stress Test parameterized
+    by São Paulo SPTrans/CET-SP corridors, including F3-No-Anchors ablation) in both
+    GitHub Markdown and arXiv LaTeX (`table*`, booktabs).
     """
     results: Dict[str, Dict[str, Any]] = report["results_by_method"]
     results_std: Dict[str, Dict[str, Any]] = report.get("results_by_method_std", {})
@@ -888,14 +866,17 @@ def format_table5_markdown(report: Dict[str, Any]) -> str:
         return float(results_std[method][sec][key])
 
     lines: List[str] = []
-    lines.append("## Table 5: Cross-Domain Generalization — São Paulo Urban Mobility (SPTrans Corridors)")
+    lines.append("## Table 5: Supplementary Synthetic Urban Mobility Stress Test (SPTrans/CET-SP Parameterized Corridors)")
     lines.append("")
     lines.append(
-        f"- **Data Provenance**: `{prov}` | **Corridors**: `8` São Paulo structural corridors (`15-min` cadence, `60` days = `{meta['stream_summary']['total_causal_steps']:,}` causal steps) | "
+        f"- **Data Provenance (Synthetic Stress Test, NOT Live API)**: `{prov}` | "
+        f"**Architectural Reuse**: Exact 3,632-param model trained from scratch | "
+        f"**Corridors**: `8` parameterized corridors (`15-min` cadence, `60` days = `{meta['stream_summary']['total_causal_steps']:,}` causal steps) | "
         f"**Seeds**: `[{seed_str}]` (`mean ± std`, ddof=1) | **Peak RSS**: `{report['memory_telemetry']['peak_rss_mb']:.2f} MB` (< 400 MB)"
     )
     lines.append(
-        f"- **Chronological Split**: Calibration (`30%`, `{split_info['calibration_rows']:,}` steps) | "
+        f"- **Purged Chronological Split (Embargo $H=6$, 90 min)**: Calibration (`30%`, `{split_info['calibration_rows']:,}` steps) | "
+        f"Purged (`{split_info.get('purged_rows', 0):,}` steps) | "
         f"Blind Eval (`70%`, `{split_info['eval_rows']:,}` steps) | "
         f"**Frozen `F3-Metabolic-Optim` Params**: `eta={fp['eta']}`, `tau_gate={fp['tau_gate']}`, `lambda_anchor={fp['lambda_anchor']}`, `lambda_damp={fp['lambda_damp']}` | "
         f"**H3 Gate Decision**: **`{gates['overall_go_no_go']}`**"
@@ -903,11 +884,11 @@ def format_table5_markdown(report: Dict[str, Any]) -> str:
     lines.append("")
     lines.append(
         "| Method | Replay | Active MAE | Shock MAE | Pinball q50 | Pinball q90 | "
-        "H(1..6) MAE | BWT (%) | U_avoid (%) | M1 (L1) | ms/step | Energy (J) |"
+        "H(1..6) MAE | RRF+ (%) | U_avoid (%) | M1 (L1) | ms/step | E_proxy (J) |"
     )
     lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 
-    t5_methods = [m for m in runner.BASELINE_METHODS if m in results]
+    t5_methods = [m for m in MOBILITY_METHODS if m in results]
     for m in t5_methods:
         r = results[m]
         pm = r["predictive_metrics"]
@@ -934,18 +915,18 @@ def format_table5_markdown(report: Dict[str, Any]) -> str:
     lines.append("\\begin{table*}[t]")
     lines.append("\\centering")
     lines.append(
-        "\\caption{Cross-domain generalization on São Paulo urban bus corridor telemetry "
-        "(8 SPTrans/CET-SP calibrated corridors, 15-min intervals, 60 days, 6-step delayed causal feedback; "
-        f"provenance: \\texttt{{{runner._tex_escape(prov)}}}). "
+        "\\caption{Supplementary synthetic urban mobility stress test parameterized by S\\~{a}o Paulo "
+        "(SPTrans/CET-SP) bus-corridor operational characteristics (8 synthetic corridors, 15-min intervals, 60 days, "
+        f"6-step delayed causal feedback; provenance: \\texttt{{{runner._tex_escape(prov)}}}, NOT live empirical telemetry). "
         f"Mean $\\pm$ std across {len(seeds)} seeds ({seed_str}) on the blind 70\\% chronological evaluation split "
-        f"({split_info['eval_rows']:,} steps) using the exact unmodified 3,632-parameter architecture.}}"
+        f"({split_info['eval_rows']:,} steps) via architectural reuse from scratch of the 3,632-parameter model, including \\texttt{{F3-No-Anchors}}.}}"
     )
     lines.append("\\label{tab:h3_mobility_generalization}")
     lines.append("\\begin{tabular}{lrrrrrrrrrr}")
     lines.append("\\toprule")
     lines.append(
         "Method & Replay & Active MAE & Shock MAE & $L_{q50}$ & $L_{q90}$ & "
-        "$H_{1..6}$ MAE & BWT (\\%) & $U_{\\text{avoid}}$ (\\%) & $M_1$ & Energy (J) \\\\"
+        "$H_{1..6}$ MAE & $\\text{RRF}_+$ (\\%) & $U_{\\text{avoid}}$ (\\%) & $M_1$ & $E_{\\text{proxy}}$ (J) \\\\"
     )
     lines.append("\\midrule")
     for m in t5_methods:
@@ -983,12 +964,19 @@ def append_or_replace_table5_in_markdown(md_path: Path, table5_md: str) -> None:
     Idempotently append Table 5 to `h3_real_ons_paper_tables.md` (replacing any
     prior Table 5 block if re-run so duplicate tables never accumulate).
     """
-    marker = "## Table 5: Cross-Domain Generalization"
+    markers = (
+        "## Table 5: Supplementary Synthetic Urban Mobility",
+        "## Table 5: Cross-Domain Generalization",
+    )
     if md_path.exists():
         existing = md_path.read_text(encoding="utf-8")
-        idx = existing.find(marker)
-        if idx != -1:
-            base = existing[:idx].rstrip()
+        cut_idx = -1
+        for marker in markers:
+            idx = existing.find(marker)
+            if idx != -1 and (cut_idx == -1 or idx < cut_idx):
+                cut_idx = idx
+        if cut_idx != -1:
+            base = existing[:cut_idx].rstrip()
         else:
             base = existing.rstrip()
         updated = f"{base}\n\n{table5_md.strip()}\n"
@@ -998,7 +986,7 @@ def append_or_replace_table5_in_markdown(md_path: Path, table5_md: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# End-to-End Cross-Domain Mobility Benchmark Orchestrator
+# End-to-End Supplementary Synthetic Urban Mobility Stress-Test Orchestrator
 # ---------------------------------------------------------------------------
 
 
@@ -1014,14 +1002,14 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
 
     set_deterministic_seed(seeds[0])
 
-    # 1. Probe data provenance
+    # 1. Explicit synthetic provenance (CR-04)
     provenance_info = probe_sptrans_data_source(
         allow_network=bool(args.allow_network),
         gtfs_dir=Path(args.gtfs_dir) if args.gtfs_dir else None,
         logger=logger,
     )
 
-    # 2. Build deterministic 60-day SPTrans corridor feature Parquet
+    # 2. Build deterministic 60-day parameterized corridor feature Parquet
     feat_path = Path(args.feature_store)
     stream_summary = generate_sptrans_corridor_feature_store(
         output_parquet=feat_path,
@@ -1030,51 +1018,88 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
     )
     memory_monitor.assert_within_budget("mobility_stream_generated")
 
-    # 3. Strict 30% / 70% chronological Calibration / Blind-Eval split
+    # 3. CR-02: Purged 30% / 70% chronological split (embargo = H=6 steps = 90 min)
+    mob_slot_seconds = SLOT_MINUTES * 60  # 900 s
     split_info = runner.compute_chronological_split_ts(
-        feat_path, calibration_fraction=float(args.calibration_fraction)
+        feat_path,
+        calibration_fraction=float(args.calibration_fraction),
+        embargo_steps=HORIZON_STEPS,
+        slot_seconds=mob_slot_seconds,
     )
+    cal_max_ts_us = int(split_info["cal_max_ts_us"])
     split_ts_us = int(split_info["split_ts_us"])
 
-    # Fit CausalWelfordScaler and delay target scale strictly on Calibration Split
+    # Fit CausalWelfordScaler and delay target scale strictly on Purged Calibration Split
     initial_scaler, delay_target_scale = fit_mobility_initial_scaler(
         feature_parquet_path=feat_path,
-        max_ts_us=split_ts_us,
+        max_ts_us=cal_max_ts_us,
     )
+    probe_scaler = initial_scaler.clone()
     memory_monitor.assert_within_budget("mobility_scaler_fitted")
 
     # Warm up BLAS kernels prior to timing
     runner._warmup_numpy_kernels(iterations=300)
 
-    # 4. Calibrate F3-Metabolic-Optim strictly on Calibration Split
+    # 4. Calibrate F3-Metabolic-Optim & all tunable baselines strictly on Purged Calibration Split
     frozen_f3_params, cal_audit = runner.calibrate_f3_hyperparameters(
         feature_parquet_path=feat_path,
-        split_ts_us=split_ts_us,
+        split_ts_us=cal_max_ts_us,
         memory_monitor=memory_monitor,
         logger=logger,
         seed=seeds[0],
         probe_samples_per_regime=int(args.probe_samples_per_regime),
         tdp_watts=float(args.tdp_watts),
         mw_target_scale=delay_target_scale,
+        probe_scaler=probe_scaler,
+        slot_seconds=mob_slot_seconds,
+    )
+    tunable_baselines = (
+        "Online-Linear-Ridge",
+        "Static-Holdout",
+        "Periodic-Retrain",
+        "Online-Adam",
+        "Online-EWC",
+        "Experience-Replay-500",
+    )
+    frozen_baseline_params, base_cal_audit = runner.calibrate_baselines_hyperparameters(
+        feature_parquet_path=feat_path,
+        split_ts_us=cal_max_ts_us,
+        memory_monitor=memory_monitor,
+        logger=logger,
+        methods_to_calibrate=tunable_baselines,
+        seed=seeds[0],
+        probe_samples_per_regime=int(args.probe_samples_per_regime),
+        tdp_watts=float(args.tdp_watts),
+        mw_target_scale=delay_target_scale,
+        probe_scaler=probe_scaler,
+        slot_seconds=mob_slot_seconds,
     )
     cal_audit["calibrated_delay_target_scale_min"] = delay_target_scale
+    cal_audit["frozen_baseline_params"] = frozen_baseline_params
+    cal_audit["baseline_calibration"] = base_cal_audit
     if "calibration_regime_counts" in cal_audit:
         cal_audit["calibration_regime_counts"] = _remap_regime_dict(
             cal_audit["calibration_regime_counts"]
         )
     memory_monitor.assert_within_budget("mobility_calibration_complete")
 
-    # 5. Build read-only validation probes strictly on Blind Eval Split
-    probes, eval_steps, eval_regime_counts_raw = runner.build_regime_validation_probes(
+    # 5. MA-03: Build read-only validation probes STRICTLY from Purged Calibration Split
+    probes, _, _ = runner.build_regime_validation_probes(
         feature_parquet_path=feat_path,
         samples_per_regime=int(args.probe_samples_per_regime),
+        seed=seeds[0],
+        max_ts_us=cal_max_ts_us,
+    )
+    _, eval_steps, eval_regime_counts_raw = runner.build_regime_validation_probes(
+        feature_parquet_path=feat_path,
+        samples_per_regime=1,
         seed=seeds[0],
         min_ts_us=split_ts_us,
     )
     memory_monitor.assert_within_budget("mobility_probes_built")
 
-    # 6. Multi-seed blind evaluation across all 6 continual-learning baselines
-    methods = list(runner.BASELINE_METHODS)
+    # 6. Multi-seed blind evaluation across all baselines + F3-No-Anchors (MA-05)
+    methods = list(MOBILITY_METHODS)
     per_seed_raw: Dict[int, Dict[str, Dict[str, Any]]] = {}
 
     for s in seeds:
@@ -1086,8 +1111,10 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
                 seed=s,
                 total_steps_hint=eval_steps,
                 f3_params=frozen_f3_params,
+                baseline_params=frozen_baseline_params,
                 initial_scaler=initial_scaler,
                 mw_target_scale=delay_target_scale,
+                diurnal_slots=SLOTS_PER_DAY,
             )
             res = runner.evaluate_learner_on_stream(
                 learner=learner,
@@ -1097,6 +1124,8 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
                 memory_monitor=memory_monitor,
                 tdp_watts=float(args.tdp_watts),
                 min_ts_us=split_ts_us,
+                probe_scaler=probe_scaler,
+                slot_seconds=mob_slot_seconds,
             )
             per_seed_raw[s][m] = res
             logger.info(
@@ -1105,7 +1134,7 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
                     "extra_data": {
                         "active_mae": res["predictive_metrics"]["active_regime_mae_ratio"],
                         "shock_mae": res["predictive_metrics"]["transition_shock_mae_ratio"],
-                        "bwt_pct": res["continual_stability"]["bwt_forgetting_pct"],
+                        "rrf_plus_pct": res["continual_stability"]["rrf_plus_pct"],
                         "u_avoid_pct": res["frugality_and_telemetry"]["avoided_updates_pct"],
                         "m1": res["frugality_and_telemetry"]["plasticity_cost_m1"],
                     }
@@ -1135,13 +1164,14 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
     elapsed_s = time.perf_counter() - t0
 
     report: Dict[str, Any] = {
-        "project": "F3-Edge (Hypothesis H3) — Cross-Domain Urban Mobility Generalization",
-        "module_version": "1.0.0",
+        "project": "F3-Edge (Hypothesis H3) — Supplementary Synthetic Urban Mobility Stress Test",
+        "module_version": "1.1.0-rc2",
         "metadata": {
             "generated_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(
                 timespec="seconds"
             ),
-            "domain": "urban_transit_bus_corridors_sao_paulo",
+            "domain": "synthetic_urban_transit_bus_corridors_sao_paulo",
+            "seasonal_persistence_diurnal_slots": SLOTS_PER_DAY,
             "data_provenance": provenance_info,
             "stream_summary": stream_summary,
             "seeds": seeds,
@@ -1165,7 +1195,12 @@ def run_mobility_benchmark(args: argparse.Namespace) -> Dict[str, Any]:
                 "num_params": 3632,
                 "param_bytes": 14528,
                 "architectural_changes_from_ons": "none",
+                "transfer_mode": "architectural_reuse_trained_from_scratch",
             },
+            "learner_memory_footprint": runner.compute_learner_memory_footprint(
+                num_entities=len(SAO_PAULO_CORRIDORS),
+                process_peak_rss_mb=memory_monitor.peak_rss_mb,
+            ),
             "execution_time_seconds": round(elapsed_s, 4),
         },
         "memory_telemetry": memory_monitor.to_dict(),
