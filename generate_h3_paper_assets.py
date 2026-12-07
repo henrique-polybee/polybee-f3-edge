@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-F3-Edge (Hypothesis H3) — Publication-Grade Vector Figure Generator (v1.1.0-rc2).
+F3-Edge (Hypothesis H3) — Publication-Grade Vector Figure Generator (v1.1.0).
 
 Reads verified multi-seed JSON outputs:
   - ./data/processed/h3_real_ons_benchmark_results.json

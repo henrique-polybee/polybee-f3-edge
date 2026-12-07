@@ -184,7 +184,7 @@ All tables below come verbatim from [`data/processed/h3_real_ons_benchmark_resul
 ```bash
 git clone https://github.com/henrique-polybee/polybee-f3-edge.git
 cd polybee-f3-edge
-git checkout scientific-revision-v1.1
+git checkout v1.1.0
 python -m venv .venv
 # Windows: .venv\Scripts\activate | Linux/macOS: source .venv/bin/activate
 python -m pip install numpy duckdb pyarrow psutil matplotlib pytest

@@ -1,0 +1,23 @@
+================================================================================
+arXiv Pre-Submission Metadata Fields — F3-Edge (Hypothesis H3, v1.1.0)
+Source Package: paper/Polybee_F3_Edge_H3_arXiv_Source.zip
+Date: December 2026 (2026-12-06)
+================================================================================
+
+Title:
+F3-Edge: Zero-Replay Bioenergetic Continual Forecasting for Non-Stationary Renewable Curtailment with a Synthetic Urban Mobility Stress Test
+
+Authors:
+Henrique Oliveira
+
+Primary Category:
+cs.AI
+
+Cross-list Categories:
+cs.LG, eess.SY
+
+Comments:
+21 pages, 4 figures, 10 tables, 1 algorithm; MIT-licensed code, manifests, and 41 automated causal/reproducibility tests at https://github.com/henrique-polybee/polybee-f3-edge (tag v1.1.0; Zenodo DOI: 10.5281/zenodo.24668743). Predecessor: F3-AGI v4.0 (arXiv:2611.13325).
+
+Abstract:
+Edge forecasters on physical infrastructure face non-stationarity, regime switches, delayed feedback, and tight memory ceilings. In Brazil's National Interconnected System (SIN), renewable curtailment documented by ONS motivates flexible compute dispatch under Law 15.504/2026 (REDATA). We adapt F3-Metabolic-Optim (arXiv:2611.13325) to task-free, multi-horizon regression with zero replay buffer, 3,632 float32 params (14.53 KB; 276.41 KB / 269.93 KiB persistent state), synchronous global-timestamp updates, Dual-EMA surprisal gating, mean-normalized Fisher-EMA preconditioning, and sparse top-quantile anchors. Under a unified, calibration-selected, 6-step purged 30%/70% chronological split across 3 seeds on 4,032,432 real Brazilian ONS Constrained-off records (98,080 plant and 145,397 state blind steps; 211.06 MB RSS), F3-Metabolic-Optim avoids 81.1% of plant (81.9% state) updates, cuts plasticity cost M1 by 97.1% vs. calibrated Online-Adam, and holds regime-revisit forgetting RRF+ to 8.44% plant and 9.94% state mean (Seed 137: 13.81%, vs. 28.25% Adam, 28.10% EWC), passing Frugality and 3-seed-mean Stability gates. Conservative stability calibration prevents passing the predictive-parity gate vs. 500-slot Experience Replay (Active MAE 0.0788 vs. 0.0503) and Naive-Persistence (0.0523), yielding an overall NO-GO verdict while achieving the highest illustrative REDATA value among primary learned baseline controllers (R$ 18.38M across 8x10 MW, 57.32% of oracle; comparable to Naive-Persistence at 57.47%). Ablations show Dual-EMA surprisal beats retrospective matched-rate random/periodic controls by 14-15% and anchors cut forgetting 39.2%, while Virtual ATP rarely binds. A synthetic SPTrans/CET-SP corridor stress test (32,264 blind steps, trained from scratch) confirms frugality (86.0% skip) and stability (6.01% RRF+).

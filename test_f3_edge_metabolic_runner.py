@@ -1146,14 +1146,14 @@ def test_publication_figures_and_latex_arxiv_audit_checklist() -> None:
     abs_plain = re.sub(r"\s+", " ", abs_plain).strip()
     assert len(abs_plain) < 1920, f"Abstract exceeds 1,920 chars: {len(abs_plain)}"
 
-    # 5. Polybee 10/10 arXiv Metadata, Verified v1.1.0-rc2 Numbers & RC-01..RC-06 Audit
+    # 5. Polybee 10/10 arXiv Metadata, Verified v1.1.0 Numbers & RC-01..RC-06 Audit
     assert "0009-0004-2730-292X" in tex
     assert "henrique@polybee.ai" in tex
     assert "arXiv:2611.13325" in tex
     assert "10.5281/zenodo.23816665" in tex
-    assert "[cs.LG, cs.AI, eess.SY]" in tex
-    assert "November 2026" in tex
-    assert "v1.1.0-rc2" in tex
+    assert "[cs.AI, cs.LG, eess.SY]" in tex
+    assert "December 2026" in tex
+    assert "v1.1.0" in tex
 
     # Verify zero forbidden non-portable packages for arXiv pdflatex
     for bad_pkg in ("\\usepackage{minted}", "\\usepackage{fontspec}", "\\usepackage{luatex}", "\\usepackage{xetex}"):
@@ -1166,7 +1166,7 @@ def test_publication_figures_and_latex_arxiv_audit_checklist() -> None:
     assert len(alg_envs) == 1, f"Expected 1 dedicated algorithm float, got {len(alg_envs)}"
 
     for key_num in ("4,032,432", "98,080", "145,397", "32,264", "0.0788", "8.44", "81.1", "199.0", "57.32", "18.38", "0.1363", "276,406"):
-        assert key_num in tex, f"Missing verified v1.1.0-rc2 headline number in TeX: {key_num}"
+        assert key_num in tex, f"Missing verified v1.1.0 headline number in TeX: {key_num}"
 
     # RC-01..RC-06 required phrases & disclosures
     for rc_phrase in (

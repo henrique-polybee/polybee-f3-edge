@@ -1,6 +1,6 @@
 % =============================================================================
-% Polybee AI Research -- F3-Edge (Hypothesis H3) arXiv Preprint (v1.1.0-rc2)
-% Target Categories: cs.LG, cs.AI, eess.SY
+% Polybee AI Research -- F3-Edge (Hypothesis H3) arXiv Preprint (v1.1.0)
+% Target Categories: cs.AI, cs.LG, eess.SY
 % Self-contained, immediately compilable via pdflatex (no external .bib needed)
 % =============================================================================
 \documentclass[11pt,a4paper]{article}
@@ -35,7 +35,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\footnotesize\textsc{F3-Edge (H3): Bioenergetic Continual Forecasting}}
-\fancyhead[R]{\footnotesize Preprint $\cdot$ \texttt{[cs.LG, cs.AI, eess.SY]} $\cdot$ November 2026}
+\fancyhead[R]{\footnotesize Preprint $\cdot$ \texttt{[cs.AI, cs.LG, eess.SY]} $\cdot$ December 2026}
 \fancyfoot[C]{\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 
@@ -72,7 +72,7 @@
   \texttt{henrique@polybee.ai} \quad $\cdot$ \quad \href{https://polybee.ai}{https://polybee.ai}
 }
 
-\date{\small Preprint (v1.1.0-rc2) $\cdot$ \texttt{[cs.LG, cs.AI, eess.SY]} $\cdot$ November 2026}
+\date{\small Preprint (v1.1.0) $\cdot$ \texttt{[cs.AI, cs.LG, eess.SY]} $\cdot$ December 2026}
 
 \begin{document}
 \emergencystretch=1.5em
@@ -577,11 +577,14 @@ To maintain full methodological rigor, we explicitly highlight six scope boundar
 \section{Reproducibility and Open Science}
 \label{sec:repro}
 
-All code, 41 automated unit/causality/conservation/gap-protection tests, benchmark logs, figure generators, and manifests are released under the \textbf{MIT License} (branch \texttt{scientific-revision-v1.1}, version \texttt{v1.1.0-rc2}, linked to predecessor artifact \texttt{DOI: 10.5281/zenodo.23816665}). All runs are deterministic across seeds \texttt{[42, 137, 2027]} on pure CPU NumPy ($< 215$\,MB RSS during benchmarks; $< 410$\,MB during full 4.03M-row DuckDB ingestion).
+All code, 41 automated unit/causality/conservation/gap-protection tests, benchmark logs, figure generators, and manifests are released under the \textbf{MIT License} at \url{https://github.com/henrique-polybee/polybee-f3-edge} (branch \texttt{main}, tag \texttt{v1.1.0}; archived Zenodo software artifact \href{https://doi.org/10.5281/zenodo.24668743}{\texttt{DOI: 10.5281/zenodo.24668743}}, concept \href{https://doi.org/10.5281/zenodo.24668742}{\texttt{10.5281/zenodo.24668742}}; predecessor artifact \texttt{DOI: 10.5281/zenodo.23816665}). All runs are deterministic across seeds \texttt{[42, 137, 2027]} on pure CPU NumPy ($< 215$\,MB RSS during benchmarks; $< 410$\,MB during full 4.03M-row DuckDB ingestion).
 
 \paragraph{Complete End-to-End Reproduction Commands.}
 \begin{lstlisting}[language=bash]
 # 1. Environment setup (CPU-only, zero GPU, zero Pandas)
+git clone https://github.com/henrique-polybee/polybee-f3-edge.git
+cd polybee-f3-edge
+git checkout v1.1.0
 python -m pip install numpy duckdb pyarrow psutil matplotlib pytest
 
 # 2. Automated CKAN API download of 24 official ONS v1.5 monthly Parquet files
@@ -620,7 +623,7 @@ Table~\ref{tab:sha256} records representative SHA-256 checksums from \texttt{rea
 
 \begin{table}[t]
 \centering
-\caption{Selected SHA-256 cryptographic checksums of verified v1.1.0-rc2 raw inputs and globally sorted processed feature stores (ONS plant and state Parquets are bit-for-bit invariant under unified cutoff and physical-horizon audits).}
+\caption{Selected SHA-256 cryptographic checksums of verified v1.1.0 raw inputs and globally sorted processed feature stores (ONS plant and state Parquets are bit-for-bit invariant under unified cutoff and physical-horizon audits).}
 \label{tab:sha256}
 \footnotesize
 \resizebox{\textwidth}{!}{%
@@ -643,7 +646,7 @@ Artifact Path & SHA-256 Digest (Full 64-Hex Checksum) \\
 \section{Conclusion}
 \label{sec:conclusion}
 
-We presented \textbf{F3-Edge (Hypothesis H3, v1.1.0-rc2)}, an auditable, leak-free empirical evaluation of zero-replay bioenergetic continual learning (\fthree{}) on task-free, delayed-feedback multi-horizon regression over 4,032,432 real Brazilian ONS Constrained-off records and a supplementary synthetic SPTrans/CET-SP urban mobility stress test. Operating in $14.53$\,KB ($14.19$\,KiB) of trainable model parameters and $276.41$\,KB ($269.93$\,KiB) of complete persistent numeric learner state ($E=8$; $211.06$\,MB process peak RSS), \fthree{} passes predefined Frugality and 3-seed-mean Zero-Replay Stability gates across Plant-Level, State-Level, and synthetic mobility streams---avoiding $81.1\%$--$86.0\%$ of gradient updates, cutting plasticity cost $M_1$ by $82.7\%$--$97.4\%$ versus calibrated \texttt{Online-Adam}, reducing regime-revisit forgetting by $2.6\times$--$6.8\times$ relative to \texttt{Online-Adam} and \texttt{Online-EWC}, and achieving the highest illustrative REDATA dispatch value among the primary learned baseline controllers in Table~\ref{tab:h3_baselines} (R\$\,18.38M across 8$\times$10\,MW complexes, $57.32\%$ of oracle; comparable to \texttt{Naive-Persistence} at $57.47\%$). Equally important, our leak-free protocol exposes where zero-replay bioenergetic gating currently falls short: constrained to hold $\rrfp \le 10\%$, \fthree{} does not reach raw Active MAE parity with 500-slot \texttt{Experience-Replay-500} or \texttt{Naive-Persistence} (overall Gate 3: \texttt{NO-GO}), State-Level forgetting reaches $13.81\%$ on Seed 137 despite passing the 3-seed mean ($9.94\%$), and Virtual ATP rarely binds below Dual-EMA surprisal. By documenting both genuine mechanistic strengths (surprisal selection and sparse top-quantile anchoring) and concrete failure boundaries without temporal leakage, F3-Edge establishes a rigorous benchmark for future frugal continual edge forecasters.
+We presented \textbf{F3-Edge (Hypothesis H3, v1.1.0)}, an auditable, leak-free empirical evaluation of zero-replay bioenergetic continual learning (\fthree{}) on task-free, delayed-feedback multi-horizon regression over 4,032,432 real Brazilian ONS Constrained-off records and a supplementary synthetic SPTrans/CET-SP urban mobility stress test. Operating in $14.53$\,KB ($14.19$\,KiB) of trainable model parameters and $276.41$\,KB ($269.93$\,KiB) of complete persistent numeric learner state ($E=8$; $211.06$\,MB process peak RSS), \fthree{} passes predefined Frugality and 3-seed-mean Zero-Replay Stability gates across Plant-Level, State-Level, and synthetic mobility streams---avoiding $81.1\%$--$86.0\%$ of gradient updates, cutting plasticity cost $M_1$ by $82.7\%$--$97.4\%$ versus calibrated \texttt{Online-Adam}, reducing regime-revisit forgetting by $2.6\times$--$6.8\times$ relative to \texttt{Online-Adam} and \texttt{Online-EWC}, and achieving the highest illustrative REDATA dispatch value among the primary learned baseline controllers in Table~\ref{tab:h3_baselines} (R\$\,18.38M across 8$\times$10\,MW complexes, $57.32\%$ of oracle; comparable to \texttt{Naive-Persistence} at $57.47\%$). Equally important, our leak-free protocol exposes where zero-replay bioenergetic gating currently falls short: constrained to hold $\rrfp \le 10\%$, \fthree{} does not reach raw Active MAE parity with 500-slot \texttt{Experience-Replay-500} or \texttt{Naive-Persistence} (overall Gate 3: \texttt{NO-GO}), State-Level forgetting reaches $13.81\%$ on Seed 137 despite passing the 3-seed mean ($9.94\%$), and Virtual ATP rarely binds below Dual-EMA surprisal. By documenting both genuine mechanistic strengths (surprisal selection and sparse top-quantile anchoring) and concrete failure boundaries without temporal leakage, F3-Edge establishes a rigorous benchmark for future frugal continual edge forecasters.
 
 \section*{Declaration of AI-Assisted Research and Engineering Tooling}
 In accordance with arXiv moderation and scientific transparency policies, the author explicitly discloses that AI coding, orchestration, and scientific auditing assistants---specifically Google Gemini, Antigravity App v2, and OpenAI ChatGPT deep-review auditing---were used under the author's direct supervision for pipeline engineering, automated causal and memory regression testing, methodological peer-review auditing, and manuscript preparation. The human author (Henrique Oliveira) independently verified all source code, empirical ONS v1.5 datasets, mathematical derivations, cryptographic checksums, experimental outcomes, and scientific claims, and assumes full responsibility for the integrity and accuracy of this work.
